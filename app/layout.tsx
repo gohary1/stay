@@ -1,35 +1,26 @@
 import type { Metadata } from "next"
-import { Cormorant_Garamond, EB_Garamond, Montserrat } from "next/font/google"
-import { Analytics } from "@vercel/analytics/react"
-import { SpeedInsights } from "@vercel/speed-insights/next"
+import { Barlow_Condensed, Inter } from "next/font/google"
 import "./globals.css"
 
-const cormorant = Cormorant_Garamond({
+const barlowCondensed = Barlow_Condensed({
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600"],
-  style: ["normal", "italic"],
-  variable: "--font-display",
-  display: "swap"
+  weight: ["900"],
+  style: ["normal"],
+  variable: "--font-display-var",
+  display: "swap",
 })
 
-const ebGaramond = EB_Garamond({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500"],
-  style: ["normal", "italic"],
-  variable: "--font-body",
-  display: "swap"
-})
-
-const montserrat = Montserrat({
-  subsets: ["latin"],
-  weight: ["200", "300", "400", "500"],
-  variable: "--font-ui",
-  display: "swap"
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-body-var",
+  display: "swap",
 })
 
 export const metadata: Metadata = {
-  title: "Studio Experiences",
-  description: "Premium digital experiences",
+  title: "PODIUM — Creative Direction & Production for Athleticism",
+  description:
+    "We help sports brands tell stories through fieldwork, narrative, and creative research, with deep production expertise.",
 }
 
 export default function RootLayout({
@@ -38,12 +29,11 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" className={`${cormorant.variable} ${ebGaramond.variable} ${montserrat.variable}`}>
-      <body>
-        {children}
-        <Analytics />
-        <SpeedInsights />
-      </body>
+    <html
+      lang="en"
+      className={`${barlowCondensed.variable} ${inter.variable}`}
+    >
+      <body>{children}</body>
     </html>
   )
 }
