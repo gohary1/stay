@@ -1,39 +1,61 @@
-import type { Metadata } from "next"
-import { Barlow_Condensed, Inter } from "next/font/google"
+import type { Metadata, Viewport } from "next"
+import { Caveat, DM_Sans, Fredoka } from "next/font/google"
+import { site } from "@/content/site"
+import { SmoothScroll } from "@/components/motion/SmoothScroll"
 import "./globals.css"
 
-const barlowCondensed = Barlow_Condensed({
+const fredoka = Fredoka({
   subsets: ["latin"],
-  weight: ["900"],
-  style: ["normal"],
-  variable: "--font-display-var",
+  weight: ["500", "600", "700"],
+  variable: "--font-fredoka",
   display: "swap",
 })
 
-const inter = Inter({
+const caveat = Caveat({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-body-var",
+  weight: ["700"],
+  variable: "--font-caveat",
+  display: "swap",
+})
+
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "700"],
+  variable: "--font-dm-sans",
   display: "swap",
 })
 
 export const metadata: Metadata = {
-  title: "PODIUM — Creative Direction & Production for Athleticism",
-  description:
-    "We help sports brands tell stories through fieldwork, narrative, and creative research, with deep production expertise.",
+  metadataBase: new URL(site.url),
+  title: { default: site.seo.title, template: site.seo.titleTemplate },
+  description: site.seo.description,
+  applicationName: site.legalName,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: site.legalName,
+    title: site.seo.title,
+    description: site.seo.description,
+    locale: "en_EG",
+    url: "/",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: site.seo.title,
+    description: site.seo.description,
+  },
 }
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export const viewport: Viewport = {
+  themeColor: "#FCFCE4",
+}
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`${barlowCondensed.variable} ${inter.variable}`}
-    >
-      <body>{children}</body>
+    <html lang="en" className={`${fredoka.variable} ${caveat.variable} ${dmSans.variable}`}>
+      <body className="bg-cream text-espresso">
+        <SmoothScroll>{children}</SmoothScroll>
+      </body>
     </html>
   )
 }

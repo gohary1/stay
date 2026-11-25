@@ -1,41 +1,128 @@
-# Studio Master Template
+# stay. — for another cup
 
-Premium digital experience studio — master template.
-Clone this for every new client project.
+Website for **stay.**, a cozy coffee place in Egypt ([@stay.coffeeplace](https://instagram.com/stay.coffeeplace)).
+First draft: two pages, `/` and `/menu`.
 
-## Start a new client project
+Stack: Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · Framer Motion · Lenis · GSAP (installed, not used yet).
 
-```
-cd C:\Projects
-xcopy "studio-master-template" "client-name" /E /I /H
-cd client-name
+```bash
 npm install
-cp .env.example .env.local
+npm run dev      # http://localhost:3000 (or the next free port it prints)
+npm run build    # production build — run before deploying
 ```
 
-## Configure the client
+Deploy: push to GitHub and import the repo in Vercel. No env vars are needed.
 
-1. Fill `content/client-config.ts` using `content/_EXAMPLE.ts` as reference
-2. Select effects in the config `effects` object — set unused ones to false
-3. Choose theme in `meta.theme` — see `lib/themes.ts` for options
-4. Add client assets to `public/assets/`
+---
 
-## Deploy
+## Placeholders to fill
 
-```
-vercel --prod
-```
+Everything still to fill is written in `[ SQUARE BRACKETS ]`. To find them all: search the project for `[ `.
 
-## Packages included
+| Placeholder | File | Notes |
+|---|---|---|
+| `[ ADDRESS ]` | `content/site.ts` → `contact.address` | Shown in Visit and in schema.org |
+| `[ CITY ]` | `content/site.ts` → `contact.city` | schema.org only |
+| `[ OPENING HOURS ]` | `content/site.ts` → `contact.hours` | Shown in Visit. For schema.org use a format like `Mo-Su 08:00-01:00` |
+| `[ PHONE ]` | `content/site.ts` → `contact.phone` | schema.org only. Remove it if there's no phone |
+| `[ GOOGLE MAPS LINK ]` | `content/site.ts` → `contact.mapsUrl` | Paste the full Google Maps share link for the "get directions" button |
+| `[ SITE URL ]` | `content/site.ts` → `url` | Real domain. Used for canonical URLs, Open Graph and schema.org |
+| `[ One or two lines about the space… ]` | `content/home.ts` → `ourCorner.side` | Copy from the client |
+| `[ map — styled in cream & brown ]` | `components/home/Visit.tsx` | Swap the placeholder for an embedded or static map |
+| `[ OG IMAGE ]` | `app/opengraph-image.tsx` | Currently a generated cream card with the logo. For a photo: delete this file and add `app/opengraph-image.jpg` (1200×630) |
 
-- Next.js + TypeScript + Tailwind
-- GSAP + ScrollTrigger + Draggable
-- Lenis smooth scroll
-- Framer Motion
-- React Three Fiber + Drei + Three.js
-- Vercel Analytics + Speed Insights
-- clsx + tailwind-merge
+### Photos
 
-## Effects library
+Photos are dashed placeholders for now. Each one has its target path in `content/home.ts`
+(`data-src` on the placeholder element shows it too). Drop the photos into `public/images/` with these names:
 
-See `effects/INDEX.md` for full catalogue of available effects.
+| File | Section |
+|---|---|
+| `hero-cup.jpg` | Hero: a cup on the counter, soft morning light |
+| `signature-chai-latte.jpg` | Signatures |
+| `signature-honey-cinnamon-latte.jpg` | Signatures |
+| `signature-banana-latte.jpg` | Signatures |
+| `signature-strawberry-cream-matcha.jpg` | Signatures |
+| `signature-clouded-americano.jpg` | Signatures |
+| `corner-space.jpg` | Our corner: the space (arched top) |
+| `corner-bar-v60.jpg` | Our corner: the bar / V60 being poured |
+| `corner-window-seat.jpg` | Our corner: a cozy seat by the window (arched bottom) |
+
+Then replace `<ImagePlaceholder … />` with `next/image` (`<Image src alt fill className="object-cover" />`)
+inside the same shaped wrapper.
+
+### Logo
+
+`public/images/brand/logo-mark.png` is the logo with the white background removed. It's drawn as a CSS mask, so it takes
+any text colour (roast on cream, cream on dark). The original is `logo.png`. The single letters
+(`s.png`, `t.png`, `a.png`, `y.png`, `dot.png`) are kept for later animation work.
+To swap in an SVG: replace the file and update the `logo-mask` utility in `app/globals.css` (and the
+aspect ratio in `components/ui/Logo.tsx`).
+
+---
+
+## Where things live
+
+### Content (all copy and data, with no text inside components)
+
+| File | What |
+|---|---|
+| `content/menu.ts` | **The menu.** Every item, price, size, Signature / Cubes & Blended flag. Homepage and `/menu` both read from here |
+| `content/home.ts` | Homepage copy, one block per section, in page order |
+| `content/menu-page.ts` | `/menu` page copy |
+| `content/site.ts` | Brand, contact details, nav and footer links, SEO text, small UI words ("from", "Regular", "LE"…) |
+
+### Homepage sections (`app/page.tsx` assembles them)
+
+| # | Section | File |
+|---|---|---|
+| 1 | Nav | `components/layout/Nav.tsx` |
+| 2 | Hero | `components/home/Hero.tsx` |
+| 3 | Why stay (roast band) | `components/home/WhyStay.tsx` |
+| 4 | Signatures | `components/home/Signatures.tsx` |
+| 5 | Menu preview (tabs) | `components/home/MenuPreview.tsx` |
+| 6 | Make it yours | `components/home/MakeItYours.tsx` |
+| 7 | Our corner `#corner` | `components/home/OurCorner.tsx` |
+| 8 | Visit `#visit` | `components/home/Visit.tsx` |
+| 9 | Footer | `components/layout/Footer.tsx` (`size="full"`) |
+
+### Menu page (`app/menu/page.tsx`)
+
+| Part | File |
+|---|---|
+| Cherry header + nav + intro | `components/menu/MenuHeader.tsx` |
+| Sticky category pills | `components/menu/CategoryNav.tsx` |
+| One category section | `components/menu/MenuSection.tsx` |
+| Closing line | `components/menu/MenuClosing.tsx` |
+| Short footer | `components/layout/Footer.tsx` (`size="short"`) |
+
+### Building blocks (`components/ui/`)
+
+`Button` (primary / secondary, link or button) · `Logo` · `Typography` (`Label`, `Heading`, `Hand`) ·
+`Badges` (`SignatureBadge`, `CubesTag`) · `PricePill` + `SizesLine` · `MenuRow` · `ImagePlaceholder` ·
+`Container` + `BlobCard`. Icons: `components/icons/Icons.tsx` (`CupIcon`, `HouseIcon`).
+
+### Design tokens
+
+`app/globals.css` → `@theme` (Tailwind v4 has no `tailwind.config`): colours (`bg-roast`, `text-espresso`…),
+fonts (`font-display` Fredoka, `font-hand` Caveat, `font-body` DM Sans), type sizes (`text-hero`, `text-h2`,
+`text-statement`, `text-label`, `text-body-lg`) and blob shapes (`blob-a` … `blob-d`, `blob-hero`).
+If you add a new `--text-*` size, add it to `lib/utils.ts` too, so `cn()` doesn't confuse it with a colour.
+
+### SEO
+
+Titles and descriptions: `app/layout.tsx` and `app/menu/page.tsx`, with text from `content/`. schema.org
+`CafeOrCoffeeShop` JSON-LD: `lib/jsonld.ts`, rendered on the homepage.
+
+---
+
+## Animation hooks (for the next pass)
+
+- `components/motion/Reveal.tsx`: the only scroll animation right now (fade + 24px slide-up, once,
+  turned off for reduced-motion). Every section uses it, so changing it here changes the whole site.
+- `components/motion/SmoothScroll.tsx`: Lenis (smooth wheel and anchor links). Hook GSAP ScrollTrigger in here.
+- Every section and key element has a `data-anim="…"` attribute (`hero`, `hero-sticker`, `signature-card`,
+  `menu-row`, `category-nav`…) for GSAP to target.
+
+The old studio-template folders (`effects/`, `lib/themes.ts`, `lib/gsap.ts`, `content/_EXAMPLE.ts`) aren't used
+by the site. They're left in place for reference. See `STUDIO_TEMPLATE.md`.

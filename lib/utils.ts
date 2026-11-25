@@ -1,5 +1,11 @@
 import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
+import { extendTailwindMerge } from "tailwind-merge"
+
+// Teach tailwind-merge the custom type scale from app/globals.css (@theme --text-*),
+// so "text-hero" isn't mistaken for a colour and dropped next to "text-roast".
+const twMerge = extendTailwindMerge({
+  extend: { theme: { text: ["hero", "h2", "statement", "body", "body-lg", "label"] } },
+})
 
 export const cn = (...inputs: ClassValue[]) => twMerge(clsx(inputs))
 

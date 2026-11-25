@@ -1,0 +1,114 @@
+/**
+ * Homepage copy, one block per section, in page order.
+ * Prices and drink descriptions come from content/menu.ts.
+ */
+import type { MenuCategoryId } from "./menu"
+
+export const hero = {
+  label: "FOR ANOTHER CUP",
+  title: "stay a little longer.",
+  body: "A cozy corner, your favorite cup, and a little time for yourself. That's what we're here for.",
+  primary: { label: "see the menu", href: "/menu" },
+  secondary: { label: "find us", href: "/#visit" },
+  image: {
+    src: "/images/hero-cup.jpg", // drop the real photo here
+    alt: "A cup of coffee on the counter at stay., in soft morning light",
+    placeholder: "[ photo — a cup on the counter, soft morning light ]",
+  },
+  sticker: "one more? we won't tell.",
+}
+
+export const whyStay = {
+  label: "WHY STAY",
+  statement:
+    "a little moment to slow down, enjoy something lovely, and find comfort in the simple things.",
+  signoff: "— that's the whole idea.",
+}
+
+export const signatures = {
+  label: "OUR SIGNATURES",
+  title: "the ones people come back for.",
+  side: "Made only here. Start with one — you'll be back for the rest.",
+  /** Menu item ids, in display order. `description` overrides the menu text on the homepage only. */
+  items: [
+    { id: "chai-latte", image: "/images/signature-chai-latte.jpg" },
+    { id: "honey-cinnamon-latte", image: "/images/signature-honey-cinnamon-latte.jpg" },
+    {
+      id: "banana-latte",
+      image: "/images/signature-banana-latte.jpg",
+      description: "A creamy iced latte with a naturally sweet banana twist.",
+    },
+    {
+      id: "strawberry-cream-matcha",
+      image: "/images/signature-strawberry-cream-matcha.jpg",
+      description: "Earthy matcha layered with sweet strawberry and a creamy finish.",
+    },
+    { id: "clouded-americano", image: "/images/signature-clouded-americano.jpg" },
+  ] as { id: string; image: string; description?: string }[],
+  imagePlaceholder: "[ drink photo ]",
+}
+
+export const menuPreview = {
+  label: "THE TO-SIP MENU",
+  title: "something for every kind of day.",
+  body: "Black, white, green or iced — and plenty for the non-coffee people too.",
+  tablistLabel: "Menu categories",
+  /** Each tab can show one or more menu categories. */
+  tabs: [
+    { id: "black-coffee", label: "black coffee", categories: ["black-coffee"] },
+    { id: "white-shots", label: "white shots", categories: ["white-shots"] },
+    { id: "matcha", label: "matcha", categories: ["matcha"] },
+    { id: "iced-drinks", label: "iced drinks", categories: ["iced-drinks"] },
+    { id: "non-coffee", label: "non-coffee", categories: ["non-coffee"] },
+    { id: "add-ons", label: "add-ons", categories: ["add-ons", "cold-foams"] },
+  ] as { id: string; label: string; categories: MenuCategoryId[] }[],
+  defaultTab: "white-shots",
+  cta: { label: "see the full menu", href: "/menu" },
+}
+
+export const makeItYours = {
+  label: "ADD-ONS & COLD FOAMS",
+  title: "your cup, your way.",
+  body: "Add a syrup (sugar-free too), a drizzle of honey, or crown it with a cold foam. Small changes, big difference.",
+  note: "syrups & sauces · 40 LE · honey · 30 LE",
+  foams: [
+    "salted-caramel-cold-foam",
+    "salted-vanilla-cold-foam",
+    "banana-cold-foam",
+    "date-cold-foam",
+  ],
+}
+
+export const ourCorner = {
+  label: "OUR CORNER",
+  title: "pull up a chair.",
+  side: "[ One or two lines about the space from the client ]",
+  images: [
+    { src: "/images/corner-space.jpg", alt: "Inside stay.", placeholder: "[ the space ]", shape: "arch-top" },
+    {
+      src: "/images/corner-bar-v60.jpg",
+      alt: "A V60 being poured at the bar",
+      placeholder: "[ the bar / V60 being poured ]",
+      shape: "blob",
+    },
+    {
+      src: "/images/corner-window-seat.jpg",
+      alt: "A cozy seat by the window",
+      placeholder: "[ a cozy seat by the window ]",
+      shape: "arch-bottom",
+    },
+  ] as { src: string; alt: string; placeholder: string; shape: "arch-top" | "blob" | "arch-bottom" }[],
+}
+
+export const visit = {
+  label: "VISIT",
+  title: "come by. stay a while.",
+  whereLabel: "Where",
+  whenLabel: "When",
+  sayHiLabel: "Say hi",
+  directions: { label: "get directions" },
+  instagram: { label: "message us on instagram" },
+  map: {
+    placeholder: "[ map — styled in cream & brown ]",
+  },
+}

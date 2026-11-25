@@ -1,149 +1,119 @@
 @import "tailwindcss";
 
+/* ------------------------------------------------------------------
+   stay. design tokens
+   Tailwind v4: everything in @theme becomes both a utility class
+   (bg-roast, text-espresso, font-hand…) and a CSS variable (--color-roast…).
+------------------------------------------------------------------- */
 @theme {
-  --font-display: var(--font-display-var, 'Barlow Condensed', sans-serif);
-  --font-body: var(--font-body-var, 'Inter', sans-serif);
+  /* colour */
+  --color-cream: #fcfce4; /* page background */
+  --color-roast: #3a1914; /* buttons, dark bands, logo */
+  --color-cherry: #3f1612; /* button hover, menu page top bar */
+  --color-espresso: #33100a; /* body text, footer */
+  --color-oat: #f3ecd2; /* soft blob containers */
+  --color-caramel: #c8995f; /* tags + dashed borders ONLY, never text */
+  --color-matcha: #5f7b4e; /* matcha section title only */
+
+  /* type families (variables set by next/font in app/layout.tsx) */
+  --font-display: var(--font-fredoka), ui-rounded, system-ui, sans-serif;
+  --font-hand: var(--font-caveat), "Comic Sans MS", cursive;
+  --font-body: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+
+  /* type scale */
+  --text-hero: clamp(56px, 8vw, 112px);
+  --text-hero--line-height: 1;
+  --text-h2: clamp(40px, 5vw, 64px);
+  --text-h2--line-height: 1.02;
+  --text-statement: clamp(30px, 4.2vw, 54px);
+  --text-statement--line-height: 1.12;
+  --text-body: 17px;
+  --text-body--line-height: 1.6;
+  --text-body-lg: 19px;
+  --text-body-lg--line-height: 1.6;
+  --text-label: 13px;
+  --text-label--line-height: 1.2;
+  --text-label--letter-spacing: 0.24em;
 }
 
-:root {
-  --color-white: #FFFFFF;
-  --color-black: #080808;
-  --color-black-pure: #000000;
-  --color-gray-panel: #E8E8E8;
-  --color-gray-section: #E5E5E5;
-  --color-dark-secondary: #0A0A0A;
-
-  --grid-dashed: rgba(0, 0, 0, 0.12);
-  --grid-marker: rgba(0, 0, 0, 0.15);
-  --topo-line: rgba(0, 0, 0, 0.06);
-
-  --space-section-v: 120px;
-  --space-section-dark-v: 100px;
-  --space-h: 40px;
-  --max-w: 1440px;
+/* ------------------------------------------------------------------
+   Blob shapes — uneven radii so nothing looks machine-perfect.
+   Use: class="blob-a" … "blob-d"
+------------------------------------------------------------------- */
+@utility blob-a {
+  border-radius: 48px 64px 44px 72px;
+}
+@utility blob-b {
+  border-radius: 64px 40px 72px 48px;
+}
+@utility blob-c {
+  border-radius: 40px 72px 56px 44px;
+}
+@utility blob-d {
+  border-radius: 72px 48px 40px 64px;
+}
+/* big hero image blob */
+@utility blob-hero {
+  border-radius: 46% 54% 42% 58% / 40% 44% 56% 60%;
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+/* Logo rendered as a mask so it can take any colour (currentColor) */
+@utility logo-mask {
+  background-color: currentColor;
+  -webkit-mask: url("/images/brand/logo-mark.png") center / contain no-repeat;
+  mask: url("/images/brand/logo-mark.png") center / contain no-repeat;
 }
 
-html {
-  scroll-behavior: auto;
-  overflow-x: hidden;
-}
+/* ------------------------------------------------------------------ */
 
-body {
-  font-family: var(--font-body);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
-  background: #ffffff;
-}
+@layer base {
+  html {
+    background-color: var(--color-cream);
+    color: var(--color-espresso);
+  }
 
-/* Display / headline typography */
-.display-headline {
-  font-family: var(--font-display);
-  font-weight: 900;
-  text-transform: uppercase;
-  font-size: clamp(48px, 8.5vw, 130px);
-  line-height: 0.92;
-  letter-spacing: -0.02em;
-}
+  body {
+    font-family: var(--font-body);
+    font-size: var(--text-body);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 
-/* Full-bleed justified headline */
-.headline-justify {
-  width: 100%;
-}
-.headline-justify-line {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  width: 100%;
-}
-.headline-justify-line--single {
-  justify-content: flex-start;
-}
+  ::selection {
+    background-color: var(--color-roast);
+    color: var(--color-cream);
+  }
 
-/* Label / eyebrow */
-.label-upper {
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-}
+  :focus-visible {
+    outline: 2px solid var(--color-roast);
+    outline-offset: 3px;
+    border-radius: 999px;
+  }
 
-/* Nav links */
-.nav-link {
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  text-decoration: none;
-  transition: opacity 0.2s ease;
-}
-.nav-link:hover {
-  opacity: 0.5;
-}
-
-/* Content wrapper */
-.content-wrap {
-  max-width: var(--max-w);
-  margin: 0 auto;
-  padding: 0 var(--space-h);
-}
-
-/* Section base */
-.section-white {
-  background: var(--color-white);
-}
-.section-black {
-  background: var(--color-black);
-}
-.section-gray {
-  background: var(--color-gray-section);
-}
-
-/* Dashed grid overlay */
-.dashed-grid {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-/* Intersection square marker */
-.grid-marker {
-  width: 8px;
-  height: 8px;
-  border: 1px solid var(--grid-marker);
-  position: absolute;
-  transform: translate(-50%, -50%);
-}
-
-/* Hide system cursor on pointer devices */
-@media (pointer: fine) {
-  body { cursor: default; }
-}
-
-/* Reduced motion */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+  /* anchor targets land below sticky bars */
+  [id] {
+    scroll-margin-top: 96px;
   }
 }
 
-/* Mobile overrides */
-@media (max-width: 767px) {
-  :root {
-    --space-h: 20px;
-    --space-section-v: 64px;
-    --space-section-dark-v: 56px;
+/* Lenis */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }

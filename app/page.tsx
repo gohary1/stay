@@ -1,25 +1,32 @@
-import Navbar from "@/components/Navbar"
-import Hero from "@/components/Hero"
-import ShatterTransition from "@/components/ShatterTransition"
-import WorkGallery from "@/components/WorkGallery"
-import Manifesto from "@/components/Manifesto"
-import ClientsSection from "@/components/ClientsSection"
-import AthletesRoster from "@/components/AthletesRoster"
-import CTASection from "@/components/CTASection"
-import Footer from "@/components/Footer"
+import { cafeJsonLd } from "@/lib/jsonld"
+import { Nav } from "@/components/layout/Nav"
+import { Footer } from "@/components/layout/Footer"
+import { Hero } from "@/components/home/Hero"
+import { WhyStay } from "@/components/home/WhyStay"
+import { Signatures } from "@/components/home/Signatures"
+import { MenuPreview } from "@/components/home/MenuPreview"
+import { MakeItYours } from "@/components/home/MakeItYours"
+import { OurCorner } from "@/components/home/OurCorner"
+import { Visit } from "@/components/home/Visit"
 
 export default function Home() {
   return (
-    <main>
-      <Navbar />
-      <Hero />
-      <ShatterTransition />
-      <WorkGallery />
-      <Manifesto />
-      <ClientsSection />
-      <AthletesRoster />
-      <CTASection />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(cafeJsonLd()).replace(/</g, "\\u003c") }}
+      />
+      <Nav />
+      <main>
+        <Hero />
+        <WhyStay />
+        <Signatures />
+        <MenuPreview />
+        <MakeItYours />
+        <OurCorner />
+        <Visit />
+      </main>
       <Footer />
-    </main>
+    </>
   )
 }
