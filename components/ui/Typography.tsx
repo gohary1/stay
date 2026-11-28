@@ -5,10 +5,10 @@ type ElementType = "div" | "section" | "article" | "header" | "p" | "span" | "h1
 
 /** "FOR ANOTHER CUP" style label — DM Sans bold, uppercase, wide tracking. */
 export function Label({ children, className, as: Tag = "p" }: { children: ReactNode; className?: string; as?: ElementType }) {
-  return <Tag className={cn("font-body text-label font-bold uppercase tracking-[0.24em]", className)}>{children}</Tag>
+  return <Tag className={cn("font-sans text-label font-bold uppercase tracking-[0.24em]", className)}>{children}</Tag>
 }
 
-/** Fredoka SemiBold headline. Copy should always be lowercase and end with a full stop. */
+/** Sour Gummy headline — ExtraBold (800) for the hero, Bold (700) for section titles. Copy should always be lowercase and end with a full stop. */
 export function Heading({
   children,
   className,
@@ -23,8 +23,8 @@ export function Heading({
   return (
     <Tag
       className={cn(
-        "font-display font-semibold lowercase tracking-[-0.01em]",
-        size === "hero" ? "text-hero" : "text-h2",
+        "font-display lowercase",
+        size === "hero" ? "text-hero font-extrabold tracking-[-0.01em]" : "text-h2 font-bold tracking-normal",
         className,
       )}
     >

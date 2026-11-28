@@ -15,17 +15,20 @@
   --color-caramel: #c8995f; /* tags + dashed borders ONLY, never text */
   --color-matcha: #5f7b4e; /* matcha section title only */
 
-  /* type families (variables set by next/font in app/layout.tsx) */
-  --font-display: var(--font-fredoka), ui-rounded, system-ui, sans-serif;
+  /* type families — self-hosted via next/font/local in app/layout.tsx (files in app/fonts)
+     display = Sour Gummy: headings / large display text only (never paragraphs, menus, forms or < ~20px)
+     sans    = DM Sans: everything else
+     hand    = Caveat: handwritten accents */
+  --font-display: var(--font-sour-gummy), ui-rounded, system-ui, sans-serif;
+  --font-sans: var(--font-dm-sans), system-ui, sans-serif;
   --font-hand: var(--font-caveat), "Comic Sans MS", cursive;
-  --font-body: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
 
   /* type scale */
   --text-hero: clamp(56px, 8vw, 112px);
   --text-hero--line-height: 1;
-  --text-h2: clamp(40px, 5vw, 64px);
-  --text-h2--line-height: 1.02;
-  --text-statement: clamp(30px, 4.2vw, 54px);
+  --text-h2: clamp(36px, 5vw, 64px); /* min lowered from 40px so Sour Gummy (wider than Fredoka) wraps no worse on phones */
+  --text-h2--line-height: 1.1;
+  --text-statement: clamp(28px, 4.1vw, 54px); /* was clamp(30px, 4.2vw, 54px); same reason */
   --text-statement--line-height: 1.12;
   --text-body: 17px;
   --text-body--line-height: 1.6;
@@ -73,11 +76,20 @@
   }
 
   body {
-    font-family: var(--font-body);
+    font-family: var(--font-sans);
     font-size: var(--text-body);
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* headings default to the display face at normal width; components set size/weight */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-stretch: 100%;
+    font-variation-settings: "wdth" 100;
   }
 
   ::selection {

@@ -38,18 +38,32 @@ Photos are dashed placeholders for now. Each one has its target path in `content
 
 | File | Section |
 |---|---|
-| `hero-cup.jpg` | Hero: a cup on the counter, soft morning light |
 | `signature-chai-latte.jpg` | Signatures |
 | `signature-honey-cinnamon-latte.jpg` | Signatures |
 | `signature-banana-latte.jpg` | Signatures |
 | `signature-strawberry-cream-matcha.jpg` | Signatures |
 | `signature-clouded-americano.jpg` | Signatures |
 | `corner-space.jpg` | Our corner: the space (arched top) |
-| `corner-bar-v60.jpg` | Our corner: the bar / V60 being poured |
 | `corner-window-seat.jpg` | Our corner: a cozy seat by the window (arched bottom) |
 
 Then replace `<ImagePlaceholder … />` with `next/image` (`<Image src alt fill className="object-cover" />`)
 inside the same shaped wrapper.
+
+### Hero 3D cup
+
+The hero shows `public/models/stay_cup_animated.glb` (path set in `content/home.ts` → `hero.model`).
+- `components/home/HeroCup.tsx`: the blob wrapper and the "drag to turn me." hint. Renders `StayCup` client-only.
+- `components/three/StayCup.tsx` + `stay-cup-scene.js`: the self-contained three.js scene (lights, tone mapping,
+  drag to tip, level/sloshing coffee, floating ice, topper spin on hover). Don't edit these or add lights/controls
+  around them; tune with the `coffeeBrightness` and `exposure` props only.
+- The canvas uses `touch-action: none`, so on phones the blob is capped at 300px wide to leave room to scroll past.
+
+### Our corner 3D pour
+
+The middle "Our corner" slot plays `public/models/stay_pour_animated_v6.glb` (copy in `content/home.ts` → `ourCorner.pour`).
+- `components/home/CornerPour.tsx`: blob wrapper, caption and sticker. `components/three/PourScene.tsx`: the three.js
+  scene. It plays the GLB's `PourLoop`, frames the whole loop automatically, leans toward the mouse, pauses off-screen,
+  and shows a still frame with reduced motion. No drag, so phones scroll normally over it.
 
 ### Logo
 
@@ -105,7 +119,7 @@ aspect ratio in `components/ui/Logo.tsx`).
 ### Design tokens
 
 `app/globals.css` → `@theme` (Tailwind v4 has no `tailwind.config`): colours (`bg-roast`, `text-espresso`…),
-fonts (`font-display` Fredoka, `font-hand` Caveat, `font-body` DM Sans), type sizes (`text-hero`, `text-h2`,
+fonts (`font-display` Sour Gummy, `font-hand` Caveat, `font-sans` DM Sans — all self-hosted from `app/fonts/`), type sizes (`text-hero`, `text-h2`,
 `text-statement`, `text-label`, `text-body-lg`) and blob shapes (`blob-a` … `blob-d`, `blob-hero`).
 If you add a new `--text-*` size, add it to `lib/utils.ts` too, so `cn()` doesn't confuse it with a colour.
 

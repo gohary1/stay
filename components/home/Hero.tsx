@@ -2,7 +2,7 @@ import { hero } from "@/content/home"
 import { Container } from "@/components/ui/Container"
 import { Button } from "@/components/ui/Button"
 import { Heading, Label } from "@/components/ui/Typography"
-import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder"
+import { HeroCup } from "./HeroCup"
 import { Reveal } from "@/components/motion/Reveal"
 
 export function Hero() {
@@ -23,13 +23,8 @@ export function Hero() {
           </div>
         </Reveal>
 
-        <Reveal anim="hero-image" delay={0.15} className="relative mx-auto w-full max-w-[520px]">
-          <ImagePlaceholder
-            label={hero.image.placeholder}
-            src={hero.image.src}
-            alt={hero.image.alt}
-            className="blob-hero aspect-[4/5] w-full"
-          />
+        <Reveal anim="hero-image" delay={0.15} className="relative mx-auto w-full max-w-[300px] sm:max-w-[520px]">
+          <HeroCup className="blob-hero aspect-[4/5] w-full" />
           <p
             className="absolute -bottom-4 left-2 max-w-[13ch] -rotate-6 rounded-[28px_36px_30px_40px] bg-roast px-5 py-3 font-hand text-[24px] font-bold leading-[1.05] text-cream sm:-left-6 sm:text-[26px]"
             data-anim="hero-sticker"

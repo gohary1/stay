@@ -68,7 +68,7 @@ export default function PinnedTimeline({ items, className }: PinnedTimelineProps
                 {item.year}
               </span>
               <h3 className="font-display text-2xl mb-3">{item.title}</h3>
-              <p className="text-sm leading-relaxed opacity-60 font-body">{item.desc}</p>
+              <p className="text-sm leading-relaxed opacity-60 font-sans">{item.desc}</p>
             </div>
 
             {/* Spacer */}

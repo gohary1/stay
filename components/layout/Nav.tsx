@@ -24,7 +24,7 @@ export function Nav({ tone = "light" }: { tone?: "light" | "dark" }) {
   }, [open])
 
   const linkClass = cn(
-    "inline-flex min-h-11 items-center rounded-full px-3 text-[17px] font-medium transition-colors",
+    "inline-flex min-h-11 items-center rounded-full px-3 text-[17px] font-bold transition-colors",
     dark ? "text-cream hover:bg-cream/10" : "text-roast hover:bg-oat",
   )
   const ctaClass = cn(
@@ -97,7 +97,7 @@ export function Nav({ tone = "light" }: { tone?: "light" | "dark" }) {
                 <Link
                   href={link.href}
                   onClick={() => setOpen(false)}
-                  className="flex min-h-12 items-center font-display text-[28px] font-semibold"
+                  className="flex min-h-12 items-center text-[28px] font-bold"
                 >
                   {link.label}
                 </Link>

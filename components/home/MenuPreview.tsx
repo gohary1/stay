@@ -64,7 +64,7 @@ export function MenuPreview() {
                   onClick={() => setActive(tab.id)}
                   onKeyDown={(e) => onKeyDown(e, i)}
                   className={cn(
-                    "min-h-11 rounded-full border-[1.5px] border-roast px-5 text-[16px] font-medium transition-colors",
+                    "min-h-11 rounded-full border-[1.5px] border-roast px-5 text-[16px] font-bold transition-colors",
                     selected ? "bg-roast text-cream" : "text-roast hover:bg-cream",
                   )}
                 >

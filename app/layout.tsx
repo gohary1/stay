@@ -1,28 +1,36 @@
 import type { Metadata, Viewport } from "next"
-import { Caveat, DM_Sans, Fredoka } from "next/font/google"
+import localFont from "next/font/local"
 import { site } from "@/content/site"
 import { SmoothScroll } from "@/components/motion/SmoothScroll"
 import "./globals.css"
 
-const fredoka = Fredoka({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-fredoka",
+// All fonts are self-hosted from app/fonts (licences alongside). Nothing is fetched from Google.
+
+/** Sour Gummy — headings / display only (variable: wght 100–900, wdth 100–125) */
+const sourGummy = localFont({
+  src: "./fonts/SourGummy-Variable.woff2",
+  variable: "--font-sour-gummy",
+  weight: "100 900",
   display: "swap",
+  fallback: ["ui-rounded", "system-ui", "sans-serif"],
 })
 
-const caveat = Caveat({
-  subsets: ["latin"],
-  weight: ["700"],
-  variable: "--font-caveat",
-  display: "swap",
-})
-
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
+/** DM Sans — body text and UI (variable: wght 100–1000, opsz 9–40) */
+const dmSans = localFont({
+  src: "./fonts/DMSans-Variable.woff2",
   variable: "--font-dm-sans",
+  weight: "100 1000",
   display: "swap",
+  fallback: ["system-ui", "sans-serif"],
+})
+
+/** Caveat Bold — the handwritten accent (captions, stickers, menu names) */
+const caveat = localFont({
+  src: "./fonts/Caveat-Bold.woff2",
+  variable: "--font-caveat",
+  weight: "700",
+  display: "swap",
+  fallback: ["Comic Sans MS", "cursive"],
 })
 
 export const metadata: Metadata = {
@@ -52,7 +60,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${fredoka.variable} ${caveat.variable} ${dmSans.variable}`}>
+    <html lang="en" className={`${sourGummy.variable} ${dmSans.variable} ${caveat.variable}`}>
       <body className="bg-cream text-espresso">
         <SmoothScroll>{children}</SmoothScroll>
       </body>

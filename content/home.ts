@@ -15,6 +15,12 @@ export const hero = {
     alt: "A cup of coffee on the counter at stay., in soft morning light",
     placeholder: "[ photo — a cup on the counter, soft morning light ]",
   },
+  /** 3D cup shown in place of the hero photo */
+  model: {
+    src: "/models/stay_cup_animated.glb",
+    alt: "A 3D stay. iced coffee cup with the stay. logo, bubbles rising inside. Drag to turn it.",
+    hint: "drag to turn me.",
+  },
   sticker: "one more? we won't tell.",
 }
 
@@ -82,22 +88,26 @@ export const makeItYours = {
 export const ourCorner = {
   label: "OUR CORNER",
   title: "pull up a chair.",
-  side: "[ One or two lines about the space from the client ]",
+  side: "A slow bar, a few good seats by the window, and nowhere you need to be. Watch your coffee get poured, then take all the time you want with it.",
+  /** 3D pour shown in the middle slot (replaces the "bar / V60 being poured" photo) */
+  pour: {
+    src: "/models/stay_pour_animated_v6.glb",
+    alt: "A 3D glass carafe pouring hot coffee into a paper cup, steam rising, on a loop.",
+    caption: "poured slow. sipped slower.",
+    sticker: "worth the wait.",
+    loading: "brewing…",
+  },
   images: [
     { src: "/images/corner-space.jpg", alt: "Inside stay.", placeholder: "[ the space ]", shape: "arch-top" },
-    {
-      src: "/images/corner-bar-v60.jpg",
-      alt: "A V60 being poured at the bar",
-      placeholder: "[ the bar / V60 being poured ]",
-      shape: "blob",
-    },
+    // middle slot: the 3D pour (ourCorner.pour) instead of a photo
+    { pour: true, src: "/models/stay_pour_animated_v6.glb", alt: "", placeholder: "", shape: "blob" },
     {
       src: "/images/corner-window-seat.jpg",
       alt: "A cozy seat by the window",
       placeholder: "[ a cozy seat by the window ]",
       shape: "arch-bottom",
     },
-  ] as { src: string; alt: string; placeholder: string; shape: "arch-top" | "blob" | "arch-bottom" }[],
+  ] as { src: string; alt: string; placeholder: string; shape: "arch-top" | "blob" | "arch-bottom"; pour?: boolean }[],
 }
 
 export const visit = {
