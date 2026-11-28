@@ -1,15 +1,32 @@
-@AGENTS.md
+# Project
 
-# Working rules
+- Website for **stay.**, a coffee place (client project). Next.js App Router + TypeScript.
+- Always write the brand as lowercase **stay.** with the period. Voice: lowercase, warm, short.
 
-- **Plan first.** Before changing anything, state the folder, branch, files to touch and approach, then wait for "go".
-- **Branch.** Work only on branch `marketing/weddings-page`. Never touch the `experiences-platform` repo from this one.
-- **Small commits.** One logical change per commit.
-- **Separate wording from refactors.** Copy/text changes and code refactors never share a commit.
-- **Copy comes from `docs/copy/*.md`.** Text is never improvised in code.
-- **No testimonials, no invented claims, no fake scarcity.**
-- **No new dependencies without asking.** This includes dev dependencies and CDN scripts.
-- **Verify after each task.** Run lint, typecheck and build, and report the results.
-- **Never kill all node processes.** No `taskkill /IM node.exe`, `killall node` or similar. Stop only a specific process by PID if needed.
-- **Never print secret values.** Refer to env vars by name only.
-- **Stop if git is dirty** at the start of a task and report it before doing anything.
+# Brand
+
+- Colours: cream `#FCFCE4`, roast `#3A1914`. Use the existing CSS variables/tokens. Don't invent new colours.
+- Fonts: **Sour Gummy** (headlines) and **DM Sans** (body), self-hosted with `next/font/local` from the woff2 files in the repo.
+  Never link Google Fonts or any font CDN.
+
+# 3D cup – do not edit
+
+- `stay-cup-scene.js`, `StayCup.tsx` and `/public/models/stay_cup_animated.glb` are built outside this repo.
+  Source folder: `F:\blender\stay_cup\web\`. Never edit them by hand. To update, copy them over from that folder.
+  If a task seems to need a change inside them, stop and tell me instead.
+- Keep only one GLB in `/public/models/` (the latest).
+- The cup loads client-side only (`dynamic(..., { ssr: false })`). Its box has a fixed size from the start (no layout shift).
+- Never put `touch-action: none` on or around the cup (it blocks page scrolling on phones).
+
+# Motion and accessibility
+
+- Every animation respects `prefers-reduced-motion`.
+- Animate `transform` and `opacity` only.
+- Decorative elements get `aria-hidden="true"` and `pointer-events: none`.
+- Headings are real text, never text inside images.
+- Check 1440, 1024, 768, 390 and 320 px wide. No horizontal scrollbar at any width.
+
+# Reporting
+
+- Explain what you changed and why in plain, simple words (I'm not a developer by trade).
+- End every task with the list of files you changed.
