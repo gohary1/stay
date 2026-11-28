@@ -16,7 +16,7 @@ export default function Home() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(cafeJsonLd()).replace(/</g, "\\u003c") }}
       />
-      <Nav hideInHero />
+      <Nav autoHide />
       <main>
         <Hero />
         <WhyStay />

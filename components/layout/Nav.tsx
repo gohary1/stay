@@ -13,27 +13,30 @@ import { Logo } from "@/components/ui/Logo"
  */
 export function Nav({
   tone = "light",
-  hideInHero = false,
+  autoHide = false,
 }: {
   tone?: "light" | "dark"
-  /** Homepage: shown at the very top, hidden while scrolling through the hero, pinned after it. */
-  hideInHero?: boolean
+  /** Homepage: hides while scrolling down, slides back in on scroll up, oat backdrop once off the top. */
+  autoHide?: boolean
 }) {
   const [open, setOpen] = useState(false)
-  const [phase, setPhase] = useState<"top" | "hero" | "past">("top")
+  const [atTop, setAtTop] = useState(true)
+  const [goingDown, setGoingDown] = useState(false)
   const panelId = useId()
   const dark = tone === "dark"
 
   useEffect(() => {
-    if (!hideInHero) return
-    const hero = document.querySelector<HTMLElement>('[data-anim="hero"]')
-    if (!hero) return
+    if (!autoHide) return
 
     let frame = 0
+    let lastY = window.scrollY
     const update = () => {
       frame = 0
-      if (window.scrollY < 8) return setPhase("top")
-      setPhase(hero.getBoundingClientRect().bottom > 0 ? "hero" : "past")
+      const y = window.scrollY
+      setAtTop(y < 8)
+      if (Math.abs(y - lastY) < 6) return // ignore jitter
+      setGoingDown(y > lastY)
+      lastY = y
     }
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(update)
@@ -41,16 +44,14 @@ export function Nav({
 
     update()
     window.addEventListener("scroll", onScroll, { passive: true })
-    window.addEventListener("resize", onScroll)
     return () => {
       cancelAnimationFrame(frame)
       window.removeEventListener("scroll", onScroll)
-      window.removeEventListener("resize", onScroll)
     }
-  }, [hideInHero])
+  }, [autoHide])
 
-  const hidden = hideInHero && phase === "hero" && !open
-  const pinned = hideInHero && phase === "past"
+  const hidden = autoHide && !atTop && goingDown && !open
+  const solid = autoHide && !atTop
 
   useEffect(() => {
     if (!open) return
@@ -61,7 +62,7 @@ export function Nav({
 
   const linkClass = cn(
     "inline-flex min-h-11 items-center rounded-full px-3 text-[17px] font-bold transition-colors",
-    dark ? "text-cream hover:bg-cream/10" : "text-roast hover:bg-oat",
+    dark ? "text-cream hover:bg-cream/10" : solid ? "text-roast hover:bg-cream" : "text-roast hover:bg-oat",
   )
   const ctaClass = cn(
     "inline-flex min-h-11 items-center justify-center rounded-full px-6 text-[16px] font-bold transition-colors",
@@ -73,11 +74,11 @@ export function Nav({
       className={cn(
         "z-30",
         dark ? "text-cream" : "text-roast",
-        hideInHero
+        autoHide
           ? "sticky top-0 transition-[translate,background-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
           : "relative",
         hidden && "-translate-y-full",
-        pinned && "bg-cream/90 shadow-[0_1px_0_rgb(58_25_20/0.08)] backdrop-blur-md",
+        solid && "bg-oat shadow-[0_1px_0_rgb(58_25_20/0.1)]",
       )}
       data-anim="nav"
       inert={hidden || undefined}
@@ -108,7 +109,7 @@ export function Nav({
           type="button"
           className={cn(
             "inline-flex size-12 items-center justify-center rounded-full md:hidden",
-            dark ? "hover:bg-cream/10" : "hover:bg-oat",
+            dark ? "hover:bg-cream/10" : solid ? "hover:bg-cream" : "hover:bg-oat",
           )}
           aria-expanded={open}
           aria-controls={panelId}
