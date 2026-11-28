@@ -17,32 +17,31 @@ export type PreloaderOptions = {
   id: string
   /** id of the wrapper around the site (made inert while the overlay shows) */
   siteId: string
-  /** sessionStorage key */
+  /** localStorage key: set once the full preloader has played in this browser */
   key: string
   minShow: number
   readyCap: number
+  /** repeat visits (files already cached): shorter waits and quicker motion */
+  fast: { minShow: number; readyCap: number; speed: number }
   quotes: string[]
   /** print the total time to the console (dev only) */
   log: boolean
 }
 
 /**
- * Runs in <head>, before the first paint.
- * - Already seen this session → `no-preloader` on <html> (CSS hides the overlay, no flash).
- * - Otherwise → `preloader-on` (locks scrolling) and `preloader-wait` (holds the hero entrance
- *   until the "stay:preloader-done" event). A 4 s timer clears both, in case anything breaks.
+ * Runs in <head>, before the first paint. The preloader shows on every full page load:
+ * - `preloader-on` (locks scrolling) and `preloader-wait` (holds the hero entrance until the
+ *   "stay:preloader-done" event). A 4 s timer clears both, in case anything breaks.
+ * - Seen before in this browser → also `preloader-fast` (files are cached, so the quick version plays).
  */
 export function preloaderHead(key: string) {
   const d = document.documentElement
-  try {
-    if (sessionStorage.getItem(key) === "1") {
-      d.classList.add("no-preloader")
-      return
-    }
-  } catch {
-    // storage blocked (private mode etc.): just show the preloader
-  }
   d.classList.add("preloader-on", "preloader-wait")
+  try {
+    if (localStorage.getItem(key) === "1") d.classList.add("preloader-fast")
+  } catch {
+    // storage blocked (private mode etc.): just play the full version
+  }
   const go = () => d.classList.remove("preloader-wait")
   addEventListener("stay:preloader-done", go, { once: true })
   setTimeout(() => {
@@ -56,8 +55,14 @@ export function preloaderHead(key: string) {
 export function preloaderEngine(o: PreloaderOptions) {
   const d = document.documentElement
   const found = document.getElementById(o.id)
-  if (!found || d.classList.contains("no-preloader")) return
+  if (!found) return
   const pre: HTMLElement = found
+  // repeat visit: everything below plays `speed` times as long (0.6 = 40% quicker)
+  const fast = d.classList.contains("preloader-fast")
+  const S = fast ? o.fast.speed : 1
+  const T = (ms: number) => ms * S
+  const minShow = fast ? o.fast.minShow : o.minShow
+  const readyCap = fast ? o.fast.readyCap : o.readyCap
 
   const t0 = performance.now()
   performance.mark("stay:preloader-start")
@@ -83,7 +88,7 @@ export function preloaderEngine(o: PreloaderOptions) {
     d.classList.remove("preloader-on")
     site()?.removeAttribute("inert")
     try {
-      sessionStorage.setItem(o.key, "1")
+      localStorage.setItem(o.key, "1")
     } catch {
       // storage blocked: it'll simply show again next time
     }
@@ -121,23 +126,23 @@ export function preloaderEngine(o: PreloaderOptions) {
             { opacity: 1, transform: "translateY(-3%) scale(.97,1.03)", offset: 0.85 },
             { opacity: 1, transform: "none" },
           ],
-      { duration: reduce ? 300 : 520, delay: 120 + i * 110, easing: "cubic-bezier(.33,.75,.4,1)", fill: "both" },
+      { duration: T(reduce ? 300 : 520), delay: T(120 + i * 110), easing: "cubic-bezier(.33,.75,.4,1)", fill: "both" },
     ),
   )
   quote.animate(
     reduce ? [{ opacity: 0 }, { opacity: 0.82 }] : [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 0.82, transform: "none" }],
-    { duration: 500, delay: 650, easing: "ease-out", fill: "both" },
+    { duration: T(500), delay: T(650), easing: "ease-out", fill: "both" },
   )
   // progress line creeps towards 90% while waiting
   const barAnim = bar.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(.9)" }], {
-    duration: o.readyCap,
+    duration: readyCap,
     easing: "cubic-bezier(.2,.7,.3,1)",
     fill: "forwards",
   })
   // 2) once landed, they hop impatiently while we wait
   const waitT = setTimeout(() => {
     if (!reduce) pre.classList.add("is-waiting")
-  }, 120 + 3 * 110 + 520)
+  }, T(120 + 3 * 110 + 520))
 
   // 3) ready = fonts + hero images + cup, but never before minShow and never after readyCap
   const loaded = domReady
@@ -152,14 +157,14 @@ export function preloaderEngine(o: PreloaderOptions) {
         document.querySelector('[data-anim="hero-cup"]') ? cup : null,
       ])
     })
-  Promise.race([Promise.all([loaded, wait(o.minShow)]), wait(o.readyCap)]).then(finish)
+  Promise.race([Promise.all([loaded, wait(minShow)]), wait(readyCap)]).then(finish)
 
   function finish() {
     performance.mark("stay:preloader-ready")
     clearTimeout(waitT)
     barAnim.pause()
     bar.animate([{ transform: getComputedStyle(bar).transform }, { transform: "scaleX(1)" }], {
-      duration: 220,
+      duration: T(220),
       easing: "ease-out",
       fill: "forwards",
     })
@@ -167,7 +172,7 @@ export function preloaderEngine(o: PreloaderOptions) {
     const now = hs.map((h) => getComputedStyle(h).transform)
     pre.classList.remove("is-waiting")
     hs.forEach((h, i) => {
-      if (now[i] !== "none") h.animate([{ transform: now[i] }, { transform: "none" }], { duration: 180, easing: "ease-out" })
+      if (now[i] !== "none") h.animate([{ transform: now[i] }, { transform: "none" }], { duration: T(180), easing: "ease-out" })
     })
 
     // 4) the full stop arrives late: the dot drops in with a little bounce...
@@ -181,7 +186,7 @@ export function preloaderEngine(o: PreloaderOptions) {
             { opacity: 1, transform: "translateY(0) scale(1.15,.85)", offset: 0.84, easing: "ease-out" },
             { opacity: 1, transform: "none" },
           ],
-      { duration: reduce ? 200 : 480, fill: "both" },
+      { duration: T(reduce ? 200 : 480), fill: "both" },
     )
 
     dotAnim.finished
@@ -192,16 +197,16 @@ export function preloaderEngine(o: PreloaderOptions) {
           hs.forEach((h, i) =>
             h.animate(
               [{ transform: "none" }, { transform: "scale(1.08,.9)" }, { transform: "translateY(-6%) scale(.97,1.04)" }, { transform: "none" }],
-              { duration: 340, delay: i * 25, easing: "ease-out" },
+              { duration: T(340), delay: T(i * 25), easing: "ease-out" },
             ),
           )
         // 5) lift the screen like a curtain and reveal the site
-        setTimeout(lift, reduce ? 0 : 90)
+        setTimeout(lift, reduce ? 0 : T(90))
       })
   }
 
   function lift() {
-    const D = reduce ? 300 : 650
+    const D = T(reduce ? 300 : 650)
     const E = "cubic-bezier(.76,0,.24,1)"
     const opts: KeyframeAnimationOptions = { duration: D, easing: E, fill: "forwards" }
     let exit: Animation
@@ -228,7 +233,7 @@ export function preloaderEngine(o: PreloaderOptions) {
         end()
         performance.mark("stay:preloader-end")
         if (o.log)
-          console.info(`[stay.] preloader: site fully visible ${((performance.now() - t0) / 1000).toFixed(2)} s after it appeared`)
+          console.info(`[stay.] preloader (${fast ? "fast" : "full"}): site fully visible ${((performance.now() - t0) / 1000).toFixed(2)} s after it appeared`)
       })
   }
 }

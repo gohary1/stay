@@ -7,7 +7,8 @@ import { preloaderEngine, preloaderHead, type PreloaderOptions } from "./preload
  * The markup is server-rendered, so it's there on the very first paint. The motion is run by a
  * small inline script right after it (components/layout/preloader-engine.ts), not by React, so it
  * starts before the site's JS has downloaded. That's what keeps it under 3 s on a slow connection.
- * Shown once per browser tab session (sessionStorage "stay-preloaded"); see PreloaderHeadScript.
+ * Plays on every full page load: the full version the first time in a browser, then a quicker one
+ * (localStorage "stay-preloaded"); see PreloaderHeadScript. Client-side page changes never show it.
  * Styles: the "preloader" block in app/globals.css. Quotes + timing: content/preloader.ts.
  *
  * suppressHydrationWarning: the inline script adds classes and the quote text before React
@@ -23,6 +24,7 @@ const options: PreloaderOptions = {
   key: PRELOADER_KEY,
   minShow: preloader.minShow,
   readyCap: preloader.readyCap,
+  fast: preloader.fast,
   quotes: preloader.quotes,
   log: process.env.NODE_ENV !== "production",
 }

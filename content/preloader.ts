@@ -15,4 +15,9 @@ export const preloader = {
   minShow: 1100,
   /** stop waiting for fonts / images / the cup here (ms), so the whole thing ends by ~3 s */
   readyCap: 1700,
+  /**
+   * Every later visit in the same browser (files already cached): the same animation, quicker.
+   * speed 0.6 = everything plays in 60% of the time. Ends at about 1.3–1.5 s.
+   */
+  fast: { minShow: 600, readyCap: 900, speed: 0.6 },
 }
