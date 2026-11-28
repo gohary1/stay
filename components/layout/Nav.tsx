@@ -11,10 +11,46 @@ import { Logo } from "@/components/ui/Logo"
  * tone="light" → roast on cream (homepage)
  * tone="dark"  → cream on cherry (menu page header)
  */
-export function Nav({ tone = "light" }: { tone?: "light" | "dark" }) {
+export function Nav({
+  tone = "light",
+  hideInHero = false,
+}: {
+  tone?: "light" | "dark"
+  /** Homepage: shown at the very top, hidden while scrolling through the hero, pinned after it. */
+  hideInHero?: boolean
+}) {
   const [open, setOpen] = useState(false)
+  const [phase, setPhase] = useState<"top" | "hero" | "past">("top")
   const panelId = useId()
   const dark = tone === "dark"
+
+  useEffect(() => {
+    if (!hideInHero) return
+    const hero = document.querySelector<HTMLElement>('[data-anim="hero"]')
+    if (!hero) return
+
+    let frame = 0
+    const update = () => {
+      frame = 0
+      if (window.scrollY < 8) return setPhase("top")
+      setPhase(hero.getBoundingClientRect().bottom > 0 ? "hero" : "past")
+    }
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+
+    update()
+    window.addEventListener("scroll", onScroll, { passive: true })
+    window.addEventListener("resize", onScroll)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener("scroll", onScroll)
+      window.removeEventListener("resize", onScroll)
+    }
+  }, [hideInHero])
+
+  const hidden = hideInHero && phase === "hero" && !open
+  const pinned = hideInHero && phase === "past"
 
   useEffect(() => {
     if (!open) return
@@ -33,7 +69,19 @@ export function Nav({ tone = "light" }: { tone?: "light" | "dark" }) {
   )
 
   return (
-    <header className={cn("relative z-30", dark ? "text-cream" : "text-roast")} data-anim="nav">
+    <header
+      className={cn(
+        "z-30",
+        dark ? "text-cream" : "text-roast",
+        hideInHero
+          ? "sticky top-0 transition-[translate,background-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          : "relative",
+        hidden && "-translate-y-full",
+        pinned && "bg-cream/90 shadow-[0_1px_0_rgb(58_25_20/0.08)] backdrop-blur-md",
+      )}
+      data-anim="nav"
+      inert={hidden || undefined}
+    >
       <nav aria-label="Main" className="mx-auto flex w-full max-w-[1200px] items-center justify-between gap-4 px-5 py-4 sm:px-8 sm:py-6">
         <Link href="/" aria-label={site.nav.homeLabel} className="inline-flex min-h-11 items-center">
           <Logo className="h-9 sm:h-10" />
