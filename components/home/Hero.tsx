@@ -1,38 +1,52 @@
 import { hero } from "@/content/home"
-import { Container } from "@/components/ui/Container"
 import { Button } from "@/components/ui/Button"
-import { Heading, Label } from "@/components/ui/Typography"
+import { Label } from "@/components/ui/Typography"
 import { HeroCup } from "./HeroCup"
-import { Reveal } from "@/components/motion/Reveal"
+import { HeroFloaters } from "./HeroFloaters"
 
+/**
+ * Centered "cup through the words" hero.
+ * The h1 and the cup share one grid cell (.hero-stage), so the cup sits in front of the words
+ * and the stage is always as tall as whichever is bigger. Layout + entrance animation live in
+ * the "hero" block of app/globals.css. The headline is plain server-rendered text, so it paints first;
+ * the 3D cup loads afterwards inside a box that already has its final size.
+ */
 export function Hero() {
-  return (
-    <section aria-labelledby="hero-title" className="pb-20 pt-6 sm:pb-28 sm:pt-10" data-anim="hero">
-      <Container className="grid items-center gap-12 md:grid-cols-[1.05fr_1fr] md:gap-10 lg:gap-16">
-        <Reveal anim="hero-copy">
-          <Label className="text-roast">{hero.label}</Label>
-          <Heading as="h1" size="hero" className="mt-5 text-roast" >
-            <span id="hero-title">{hero.title}</span>
-          </Heading>
-          <p className="mt-6 max-w-[34ch] text-body-lg text-espresso">{hero.body}</p>
-          <div className="mt-9 flex flex-col gap-3 min-[420px]:flex-row">
-            <Button href={hero.primary.href}>{hero.primary.label}</Button>
-            <Button href={hero.secondary.href} variant="secondary">
-              {hero.secondary.label}
-            </Button>
-          </div>
-        </Reveal>
+  // "stay a little longer." → "stay a" / "little" / "longer." (the first two share a line from 768px up)
+  const words = hero.title.split(" ")
+  const lines = [words.slice(0, 2).join(" "), words.slice(2, -1).join(" "), words.at(-1)]
 
-        <Reveal anim="hero-image" delay={0.15} className="relative mx-auto w-full max-w-[300px] sm:max-w-[520px]">
-          <HeroCup className="blob-hero aspect-[4/5] w-full" />
-          <p
-            className="absolute -bottom-4 left-2 max-w-[13ch] -rotate-6 rounded-[28px_36px_30px_40px] bg-roast px-5 py-3 font-hand text-[24px] font-bold leading-[1.05] text-cream sm:-left-6 sm:text-[26px]"
-            data-anim="hero-sticker"
-          >
-            {hero.sticker}
-          </p>
-        </Reveal>
-      </Container>
+  return (
+    <section aria-labelledby="hero-title" data-anim="hero" className="hero relative isolate flex items-center overflow-hidden">
+      <HeroFloaters />
+
+      <div className="relative mx-auto flex w-full flex-col items-center px-5 pb-14 pt-24 text-center sm:px-8 md:pb-16 md:pt-6">
+        <Label className="hero-fade text-roast/70">{hero.label}</Label>
+
+        <div className="hero-stage">
+          <h1 id="hero-title" className="hero-title">
+            <span className="hero-line hero-line--a">
+              <span>{lines[0]}</span>
+            </span>{" "}
+            <span className="hero-line hero-line--b">
+              <span>{lines[1]}</span>
+            </span>{" "}
+            <span className="hero-line hero-line--c">
+              <span>{lines[2]}</span>
+            </span>
+          </h1>
+
+          <HeroCup />
+        </div>
+
+        <p className="hero-fade hero-fade--late mt-6 max-w-[38ch] text-body-lg text-espresso">{hero.body}</p>
+        <div className="hero-fade hero-fade--late mt-8 flex flex-wrap justify-center gap-3">
+          <Button href={hero.primary.href}>{hero.primary.label}</Button>
+          <Button href={hero.secondary.href} variant="secondary">
+            {hero.secondary.label}
+          </Button>
+        </div>
+      </div>
     </section>
   )
 }

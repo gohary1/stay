@@ -26,7 +26,12 @@ export function ImagePlaceholder({
         className,
       )}
     >
-      <span className="max-w-[22ch] font-hand text-[22px] font-bold leading-tight text-roast/80">{label}</span>
+      <span className="max-w-[22ch] font-hand text-[22px] font-bold leading-tight text-roast/80">{keepBrackets(label)}</span>
     </div>
   )
+}
+
+/** "[ the space ]" → non-breaking spaces inside the brackets, so "[" and "]" never wrap onto a line of their own. */
+function keepBrackets(label: string) {
+  return label.replace(/\[\s+/g, "[ ").replace(/\s+\]/g, " ]")
 }

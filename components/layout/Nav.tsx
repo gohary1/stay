@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useId, useState } from "react"
+import { useEffect, useId, useState, type CSSProperties } from "react"
 import { cn } from "@/lib/utils"
 import { site } from "@/content/site"
 import { Logo } from "@/components/ui/Logo"
@@ -116,50 +116,59 @@ export function Nav({
           aria-label={open ? site.nav.closeMenu : site.nav.openMenu}
           onClick={() => setOpen((v) => !v)}
         >
-          <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
-            {open ? (
-              <>
-                <path d="M6 6.5 18 17.8" />
-                <path d="M17.8 6.2 6.2 17.6" />
-              </>
-            ) : (
-              <>
-                <path d="M4 7.2c5.4-.4 10.8-.3 16 .1" />
-                <path d="M4 12.1c5.4-.3 10.8-.2 16 0" />
-                <path d="M4 16.9c5.4-.2 10.8 0 16-.2" />
-              </>
-            )}
+          {/* three wavy "pour" lines; opening folds the outer two into a hand-drawn ×, the short one slips away
+              (all transform + opacity, see .nav-icon in globals.css) */}
+          <svg
+            viewBox="0 0 24 24"
+            className="nav-icon size-7"
+            data-open={open || undefined}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <g className="nav-icon__move nav-icon__move--top">
+              <path className="nav-icon__turn nav-icon__turn--top" d="M4 12q2-1.7 4 0t4 0t4 0t4 0" />
+            </g>
+            <path className="nav-icon__mid" d="M10 12q2-1.7 4 0t4 0" />
+            <g className="nav-icon__move nav-icon__move--bottom">
+              <path className="nav-icon__turn nav-icon__turn--bottom" d="M4 12q2-1.7 4 0t4 0t4 0t4 0" />
+            </g>
           </svg>
         </button>
       </nav>
 
-      {/* mobile panel */}
+      {/* mobile panel: always in the page so it can ease in and out; inert (unreachable) while closed */}
       <div
         id={panelId}
-        hidden={!open}
-        className={cn("absolute inset-x-0 top-full px-5 md:hidden", !open && "hidden")}
+        data-open={open || undefined}
+        inert={!open || undefined}
+        className="nav-panel absolute inset-x-0 top-full px-5 md:hidden"
       >
-        <div className={cn("blob-b p-6", dark ? "bg-cream text-roast" : "bg-oat text-roast")}>
-          <ul className="flex flex-col gap-1">
-            {site.nav.links.map((link) => (
-              <li key={link.href}>
+        <div className={cn("blob-b p-6 text-center", dark ? "bg-cream text-roast" : "bg-oat text-roast")}>
+          <ul className="flex flex-col items-center gap-1">
+            {site.nav.links.map((link, i) => (
+              <li key={link.href} className="nav-panel__item" style={{ "--i": i } as CSSProperties}>
                 <Link
                   href={link.href}
                   onClick={() => setOpen(false)}
-                  className="flex min-h-12 items-center text-[28px] font-bold"
+                  className="flex min-h-12 items-center justify-center px-4 text-[28px] font-bold"
                 >
                   {link.label}
                 </Link>
               </li>
             ))}
           </ul>
-          <Link
-            href={site.nav.cta.href}
-            onClick={() => setOpen(false)}
-            className="mt-4 flex min-h-[52px] items-center justify-center rounded-full bg-roast px-6 font-bold text-cream hover:bg-cherry"
-          >
-            {site.nav.cta.label}
-          </Link>
+          <div className="nav-panel__item mt-4" style={{ "--i": site.nav.links.length } as CSSProperties}>
+            <Link
+              href={site.nav.cta.href}
+              onClick={() => setOpen(false)}
+              className="flex min-h-[52px] items-center justify-center rounded-full bg-roast px-6 font-bold text-cream hover:bg-cherry"
+            >
+              {site.nav.cta.label}
+            </Link>
+          </div>
         </div>
       </div>
     </header>

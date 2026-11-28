@@ -60,9 +60,12 @@ The hero shows `public/models/stay_cup_animated.glb` (path set in `content/home.
 
 ### Our corner 3D pour
 
-The middle "Our corner" slot plays `public/models/stay_pour_animated_v6.glb` (copy in `content/home.ts` → `ourCorner.pour`).
-- `components/home/CornerPour.tsx`: blob wrapper, caption and sticker. `components/three/PourScene.tsx`: the three.js
-  scene. It plays the GLB's `PourLoop`, frames the whole loop automatically, leans toward the mouse, pauses off-screen,
+The "our corner" roast stage plays `public/models/stay_pour_animated_v6.glb` (copy in `content/home.ts` → `ourCorner.pour`,
+the four v60 steps in `ourCorner.steps` — confirm with client before launch).
+- `components/home/OurCorner.tsx`: the stage, the steps and the scroll story (stage pins from 768px, steps light up 01→04).
+  `components/home/CornerPour.tsx`: the model box, glow colours and sticker. `components/three/PourScene.tsx`: the three.js
+  scene. It plays the GLB's `PourLoop`, frames the whole loop automatically, draws the warm glow as the scene background,
+  pushes the camera in with scroll, orbits a few degrees toward the mouse, pauses off-screen,
   and shows a still frame with reduced motion. No drag, so phones scroll normally over it.
 
 ### Logo

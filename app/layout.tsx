@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next"
 import localFont from "next/font/local"
 import { site } from "@/content/site"
 import { SmoothScroll } from "@/components/motion/SmoothScroll"
+import { Preloader, PreloaderHeadScript, PreloaderSite } from "@/components/layout/Preloader"
 import "./globals.css"
 
 // All fonts are self-hosted from app/fonts (licences alongside). Nothing is fetched from Google.
@@ -60,9 +61,16 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sourGummy.variable} ${dmSans.variable} ${caveat.variable}`}>
+    // suppressHydrationWarning: the preloader's head script adds classes to <html> before React loads
+    <html lang="en" className={`${sourGummy.variable} ${dmSans.variable} ${caveat.variable}`} suppressHydrationWarning>
+      <head>
+        <PreloaderHeadScript />
+      </head>
       <body className="bg-cream text-espresso">
-        <SmoothScroll>{children}</SmoothScroll>
+        <Preloader />
+        <SmoothScroll>
+          <PreloaderSite>{children}</PreloaderSite>
+        </SmoothScroll>
       </body>
     </html>
   )

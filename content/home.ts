@@ -86,28 +86,37 @@ export const makeItYours = {
 }
 
 export const ourCorner = {
-  label: "OUR CORNER",
-  title: "pull up a chair.",
+  label: "OUR CORNER · POUR-OVER",
+  title: "good things drip slow.",
+  subline: "a perfect v60, poured by hand, every single cup.",
   side: "A slow bar, a few good seats by the window, and nowhere you need to be. Watch your coffee get poured, then take all the time you want with it.",
-  /** 3D pour shown in the middle slot (replaces the "bar / V60 being poured" photo) */
+  /** the 3D pour, centre stage */
   pour: {
     src: "/models/stay_pour_animated_v6.glb",
     alt: "A 3D glass carafe pouring hot coffee into a paper cup, steam rising, on a loop.",
-    caption: "poured slow. sipped slower.",
     sticker: "worth the wait.",
     loading: "brewing…",
   },
+  /**
+   * The four v60 steps around the pour (01–02 on the left, 03–04 on the right on desktop).
+   * TODO: confirm with client before launch
+   */
+  steps: [
+    { title: "grind", line: "fresh, right before your cup" },
+    { title: "bloom", line: "a little water, let it breathe" },
+    { title: "pour", line: "slow circles, by hand" },
+    { title: "wait", line: "three minutes, never rushed" },
+  ],
+  /** the two arch photos under the stage (left + right of the paragraph) */
   images: [
     { src: "/images/corner-space.jpg", alt: "Inside stay.", placeholder: "[ the space ]", shape: "arch-top" },
-    // middle slot: the 3D pour (ourCorner.pour) instead of a photo
-    { pour: true, src: "/models/stay_pour_animated_v6.glb", alt: "", placeholder: "", shape: "blob" },
     {
       src: "/images/corner-window-seat.jpg",
       alt: "A cozy seat by the window",
       placeholder: "[ a cozy seat by the window ]",
       shape: "arch-bottom",
     },
-  ] as { src: string; alt: string; placeholder: string; shape: "arch-top" | "blob" | "arch-bottom"; pour?: boolean }[],
+  ] as { src: string; alt: string; placeholder: string; shape: "arch-top" | "arch-bottom" }[],
 }
 
 export const visit = {

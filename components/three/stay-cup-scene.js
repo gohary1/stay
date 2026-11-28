@@ -1,14 +1,18 @@
 // Stay iced cup – interactive scene (plain three.js, framework-free).
-// - Drag the cup to turn it: left/right spins it, up/down tips it (it eases back upright after you let go, keeping the spin).
+// - Drag the cup to turn it in any direction (it eases back upright after you let go).
 // - The coffee stays level with the ground, sloshes when you move it, and keeps its volume (upside down too).
 // - Bubbles keep playing (CoffeeIdle); floating ice rides on the coffee surface; wall ice stays pressed to the wall.
 // - Hovering the cup spins the paper topper in place.
+// - Flick and let go: the cup keeps turning, slows down, then eases back upright (fling).
+// - Desktop: the cup leans and turns a little towards the mouse, wherever it is on the page (mouseLean).
+// (fling + mouseLean + meshopt decoder were added in the stay. repo — copy them into the Blender export copy too.)
 //
 // usage:  const app = createStayCup(containerElement, '/models/stay_cup_animated.glb', { background: '#FCFCE4' });
 //         ...  app.dispose();
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'; // opens meshopt-compressed GLBs (added in the repo, not yet in F:\blender\stay_cup\web)
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // ---- cup geometry (metres, glTF space, y up) – matches the model ----
@@ -53,6 +57,17 @@ export function createStayCup(container, url, opts = {}) {
     exposure: 1.1, envIntensity: 0.75,      // overall brightness of the scene
     coffeeBrightness: 1.2,                  // >1 = lighter coffee colour (1 = as baked in the model)
     iceReaction: 1.4,                       // how strongly the ice reacts when the cup is moved (0 = off, 2 = wild)
+    tilt: true,                             // phones: the cup leans when the phone is tilted (coffee and ice react too)
+    tiltStrength: 0.7,                      // 1 = the cup leans exactly as much as the phone does
+    tiltMax: 35,                            // most the cup leans from tilting, in degrees
+    tiltRecenter: 3,                        // seconds until a new way of holding the phone counts as "straight" again
+    touchAction: 'pan-y',                   // phones: swipe up/down scrolls the page, swipe sideways tips the cup ('none' = every swipe tips the cup)
+    pauseOffscreen: true,                   // stop drawing while the cup is scrolled out of view (saves battery)
+    fling: true,                            // keep turning after a flick, then ease back upright
+    flingFriction: 3,                       // how fast the flick slows down (higher = stops sooner)
+    mouseLean: true,                        // desktop: lean + turn towards the mouse anywhere on the page
+    mouseLeanDeg: 14,                       // most the cup leans towards the mouse, in degrees
+    mouseTurnDeg: 28,                       // most the cup turns (label follows the mouse), in degrees
     ...opts,
   };
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: o.background == null });
@@ -61,7 +76,7 @@ export function createStayCup(container, url, opts = {}) {
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = o.exposure;
   renderer.localClippingEnabled = true;
-  renderer.domElement.style.cssText = 'width:100%;height:100%;display:block;touch-action:none;cursor:grab';
+  renderer.domElement.style.cssText = 'width:100%;height:100%;display:block;touch-action:' + o.touchAction + ';cursor:grab';
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -82,7 +97,8 @@ export function createStayCup(container, url, opts = {}) {
   const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), LEVEL);
   const state = {
     ready: false, mixer: null, coffee: null, cap: null, topper: null, topperY0: 0, topIce: [],
-    q: new THREE.Quaternion(), qVel: new THREE.Vector3(), lastQ: new THREE.Quaternion(), omega: new THREE.Vector3(),
+    q: new THREE.Quaternion(), qShown: new THREE.Quaternion(), qTilt: new THREE.Quaternion(), qMouse: new THREE.Quaternion(), tiltOn: false,
+    flingV: new THREE.Vector2(), mouse: new THREE.Vector2(), mouseCur: new THREE.Vector2(), qVel: new THREE.Vector3(), lastQ: new THREE.Quaternion(), omega: new THREE.Vector3(),
     slosh: new THREE.Vector2(), sloshV: new THREE.Vector2(), lastInput: -1e9, hovering: false, spin: 0, time: 0, wallIce: [], omegaL: new THREE.Vector3(), prevOmegaL: new THREE.Vector3(),
   };
 
@@ -130,7 +146,7 @@ export function createStayCup(container, url, opts = {}) {
   });
   capMat.clippingPlanes = [clip];
 
-  new GLTFLoader().load(url, (gltf) => {
+  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(url, (gltf) => {
     const model = gltf.scene; model.position.set(0, -0.075, 0); pivot.add(model);
     model.traverse((m) => {
       if (!m.isMesh) return;
@@ -203,22 +219,112 @@ export function createStayCup(container, url, opts = {}) {
 
   // ---- input: drag to tip the cup, hover to spin the topper ----
   const el = renderer.domElement; let dragging = false, px = 0, py = 0;
-  const worldUp = new THREE.Vector3(0, 1, 0), camRight = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
+  const camUp = new THREE.Vector3(), camRight = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
   function turn(dx, dy) {
-    // the surface under the finger follows the finger:
-    // left/right spins the cup around the vertical axis, up/down tips it towards / away from you
-    camRight.setFromMatrixColumn(camera.matrixWorld, 0);
-    tmpQ.setFromAxisAngle(worldUp, dx * o.dragSpeed); state.q.premultiply(tmpQ);
+    // left/right drag tips the cup sideways (like grabbing it and tilting), up/down tips it towards / away from you
+    camRight.setFromMatrixColumn(camera.matrixWorld, 0); camUp.setFromMatrixColumn(camera.matrixWorld, 2);
+    tmpQ.setFromAxisAngle(camUp, -dx * o.dragSpeed); state.q.premultiply(tmpQ);
     tmpQ.setFromAxisAngle(camRight, dy * o.dragSpeed); state.q.premultiply(tmpQ);
     state.q.normalize(); state.lastInput = state.time;
   }
-  const onDown = (e) => { dragging = true; px = e.clientX; py = e.clientY; el.setPointerCapture(e.pointerId); el.style.cursor = 'grabbing'; };
-  const onMove = (e) => { if (!dragging) return; turn(e.clientX - px, e.clientY - py); px = e.clientX; py = e.clientY; };
-  const onUp = (e) => { dragging = false; el.style.cursor = 'grab'; try { el.releasePointerCapture(e.pointerId); } catch (_) {} };
+  // fling: remember the drag speed (px per second), and keep turning with it after the pointer is released
+  const dragV = new THREE.Vector2(); let lastMoveT = 0;
+  const onDown = (e) => {
+    dragging = true; px = e.clientX; py = e.clientY; dragV.set(0, 0); state.flingV.set(0, 0); lastMoveT = performance.now();
+    el.setPointerCapture(e.pointerId); el.style.cursor = 'grabbing';
+  };
+  const onMove = (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - px, dy = e.clientY - py, now = performance.now(), dts = Math.max(1, now - lastMoveT) / 1000;
+    turn(dx, dy); px = e.clientX; py = e.clientY;
+    dragV.lerp(new THREE.Vector2(dx / dts, dy / dts), 0.5); lastMoveT = now;   // smoothed, so one jittery event doesn't decide the flick
+  };
+  const onUp = (e) => {
+    if (dragging && o.fling && !reduceMotion && performance.now() - lastMoveT < 90) {   // held still before letting go = no flick
+      state.flingV.copy(dragV).clampLength(0, 2200);
+    }
+    dragging = false; el.style.cursor = 'grab'; try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+  };
+  // desktop mouse lean: where the mouse is on the page, relative to the cup (-1…1 across the window)
+  const canLean = o.mouseLean && typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches
+    && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const onWinMove = (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const r = el.getBoundingClientRect();
+    state.mouse.set(
+      THREE.MathUtils.clamp((e.clientX - (r.left + r.width / 2)) / (window.innerWidth / 2), -1, 1),
+      THREE.MathUtils.clamp((e.clientY - (r.top + r.height / 2)) / (window.innerHeight / 2), -1, 1),
+    );
+  };
+  const onWinLeave = () => state.mouse.set(0, 0);
   const onEnter = () => (state.hovering = true), onLeave = () => (state.hovering = false);
   el.addEventListener('pointerdown', onDown); el.addEventListener('pointermove', onMove);
   el.addEventListener('pointerup', onUp); el.addEventListener('pointercancel', onUp);
   el.addEventListener('pointerenter', onEnter); el.addEventListener('pointerleave', onLeave);
+  if (canLean) { window.addEventListener('pointermove', onWinMove, { passive: true }); document.documentElement.addEventListener('pointerleave', onWinLeave); }
+
+  // ---- phone tilt (gyroscope) ----
+  // the cup leans with the phone. The way the phone is being held slowly becomes the new "straight",
+  // so the cup always comes back upright and reacts to movement, not to the angle you happen to hold it at.
+  const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tilt = { base: null, raw: { b: 0, g: 0 }, cur: { b: 0, g: 0 } };
+  const onOrient = (e) => {
+    if (e.beta == null || e.gamma == null) return;
+    // turn the reading so "left/right" and "towards/away" match the screen, also in landscape
+    const ang = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * Math.PI / 180;
+    const g = e.gamma * Math.cos(ang) + e.beta * Math.sin(ang), b = e.beta * Math.cos(ang) - e.gamma * Math.sin(ang);
+    tilt.raw.b = b; tilt.raw.g = g;
+    if (!tilt.base) tilt.base = { b, g };
+  };
+  function startTilt() {
+    if (state.tiltOn || reduceMotion || typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return state.tiltOn;
+    window.addEventListener('deviceorientation', onOrient); state.tiltOn = true; return true;
+  }
+  // iPhone asks the visitor first, and only allows asking from inside a tap. Call this from a tap handler.
+  async function enableTilt() {
+    if (reduceMotion || typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return false;
+    const D = window.DeviceOrientationEvent;
+    if (typeof D.requestPermission === 'function') {
+      try { if ((await D.requestPermission()) !== 'granted') return false; } catch (_) { return false; }
+    }
+    needsTap = false; return startTilt();
+  }
+  // try to switch tilt on by itself. Android / Chrome: works straight away. iPhone: refuses without a tap,
+  // so we remember that and the page shows a small button that calls enableTilt().
+  let needsTap = false;
+  (async () => {
+    if (!o.tilt || reduceMotion || typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return;
+    const D = window.DeviceOrientationEvent;
+    if (typeof D.requestPermission !== 'function') { startTilt(); return; }
+    try { if ((await D.requestPermission()) === 'granted') { startTilt(); return; } } catch (_) {}
+    needsTap = true; if (o.onTiltNeedsTap) o.onTiltNeedsTap();
+  })();
+  const tiltAxisF = new THREE.Vector3(), tiltAxisR = new THREE.Vector3(), tq = new THREE.Quaternion();
+  function updateTilt(dt) {
+    if (!state.tiltOn || !tilt.base) { state.qTilt.slerp(new THREE.Quaternion(), 1 - Math.exp(-dt * 4)); return; }
+    const rc = 1 - Math.exp(-dt / Math.max(0.1, o.tiltRecenter));
+    tilt.base.b += (tilt.raw.b - tilt.base.b) * rc; tilt.base.g += (tilt.raw.g - tilt.base.g) * rc;
+    const lim = o.tiltMax, sm = 1 - Math.exp(-dt * 10);                 // smooth out sensor noise
+    tilt.cur.g += (THREE.MathUtils.clamp((tilt.raw.g - tilt.base.g) * o.tiltStrength, -lim, lim) - tilt.cur.g) * sm;
+    tilt.cur.b += (THREE.MathUtils.clamp((tilt.raw.b - tilt.base.b) * o.tiltStrength, -lim, lim) - tilt.cur.b) * sm;
+    tiltAxisR.setFromMatrixColumn(camera.matrixWorld, 0); tiltAxisF.setFromMatrixColumn(camera.matrixWorld, 2);
+    // phone rolled right -> the world tips left on screen, so the cup leans as if gravity moved
+    state.qTilt.setFromAxisAngle(tiltAxisF, THREE.MathUtils.degToRad(tilt.cur.g));
+    tq.setFromAxisAngle(tiltAxisR, THREE.MathUtils.degToRad(-tilt.cur.b)); state.qTilt.premultiply(tq);
+  }
+
+  // ---- desktop mouse lean ----
+  // the cup turns its label towards the mouse and leans its top towards it, smoothly (the coffee sloshes along)
+  const leanAxisF = new THREE.Vector3(), leanAxisR = new THREE.Vector3(), lq = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0);
+  function updateMouseLean(dt) {
+    const target = canLean ? state.mouse : new THREE.Vector2();
+    state.mouseCur.lerp(target, 1 - Math.exp(-dt * 4));
+    const mx = state.mouseCur.x, my = state.mouseCur.y, D = THREE.MathUtils.degToRad;
+    leanAxisR.setFromMatrixColumn(camera.matrixWorld, 0); leanAxisF.setFromMatrixColumn(camera.matrixWorld, 2);
+    state.qMouse.setFromAxisAngle(yAxis, D(mx * o.mouseTurnDeg));                  // turn: label follows the mouse
+    lq.setFromAxisAngle(leanAxisF, D(-mx * o.mouseLeanDeg)); state.qMouse.premultiply(lq);   // mouse right -> top leans right
+    lq.setFromAxisAngle(leanAxisR, D(my * o.mouseLeanDeg * 0.7)); state.qMouse.premultiply(lq); // mouse below -> top leans towards you
+  }
 
   const ro = new ResizeObserver(() => {
     const w = container.clientWidth || 1, h = container.clientHeight || 1;
@@ -233,20 +339,28 @@ export function createStayCup(container, url, opts = {}) {
     state.time += dt;
     if (!state.ready) return;
     state.mixer.update(dt);
-    // ease back upright after the user lets go, keeping whichever way it was spun (twist about the vertical axis)
-    if (o.autoReturn && !dragging && state.time - state.lastInput > o.returnDelay) {
-      const tl = Math.hypot(state.q.y, state.q.w);
-      const upright = tl > 1e-6 ? new THREE.Quaternion(0, state.q.y / tl, 0, state.q.w / tl) : new THREE.Quaternion();
-      state.q.slerp(upright, 1 - Math.exp(-dt * 2.2));
+    // fling: keep turning with the release speed, slowing down; turn() counts as input, so the
+    // ease-back-upright below only starts returnDelay seconds after the flick has died out
+    if (!dragging && state.flingV.lengthSq() > 0) {
+      turn(state.flingV.x * dt, state.flingV.y * dt);
+      state.flingV.multiplyScalar(Math.exp(-dt * o.flingFriction));
+      if (state.flingV.lengthSq() < 3600) state.flingV.set(0, 0);      // below ~60 px/s: stop
     }
-    pivot.quaternion.copy(state.q);
+    // ease back upright after the user lets go
+    if (o.autoReturn && !dragging && state.time - state.lastInput > o.returnDelay) {
+      state.q.slerp(new THREE.Quaternion(), 1 - Math.exp(-dt * 2.2));
+    }
+    updateTilt(dt);
+    updateMouseLean(dt);
+    state.qShown.copy(state.qTilt).multiply(state.qMouse).multiply(state.q);   // phone tilt + mouse lean on top of the drag
+    pivot.quaternion.copy(state.qShown);
     // angular velocity of the cup -> pushes the coffee around (slosh)
-    dq.copy(state.lastQ).invert().premultiply(state.q);
+    dq.copy(state.lastQ).invert().premultiply(state.qShown);
     const ang = 2 * Math.acos(Math.min(1, Math.abs(dq.w)));
     const axis = v3.set(dq.x, dq.y, dq.z); if (axis.lengthSq() > 1e-12) axis.normalize(); if (dq.w < 0) axis.negate();
     state.omega.copy(axis).multiplyScalar(dt > 0 ? ang / dt : 0);
     const alpha = prevOmega.clone().sub(state.omega);                 // sudden stop / start
-    prevOmega.copy(state.omega); state.lastQ.copy(state.q);
+    prevOmega.copy(state.omega); state.lastQ.copy(state.qShown);
     const push = new THREE.Vector3().crossVectors(alpha, up).multiplyScalar(o.sloshGain);
     const w0 = 2 * Math.PI * o.sloshFreq, k = w0 * w0, c = 2 * o.sloshDamping * w0;
     state.sloshV.x += (-k * state.slosh.x - c * state.sloshV.x) * dt + push.x;
@@ -268,7 +382,7 @@ export function createStayCup(container, url, opts = {}) {
     if (state.cap) capMat.uniforms.uInv.value.copy(state.cap.matrixWorld).invert();
     // ---- ice reacts to the cup being moved ----
     // the cup's spin in its own space; a sudden change (start / stop of a drag) throws the ice the other way
-    const qInv = state.q.clone().invert();
+    const qInv = state.qShown.clone().invert();
     state.omegaL.copy(state.omega).applyQuaternion(qInv);
     const alphaL = state.omegaL.clone().sub(state.prevOmegaL).divideScalar(Math.max(dt, 1e-3));
     state.prevOmegaL.copy(state.omegaL);
@@ -367,20 +481,31 @@ export function createStayCup(container, url, opts = {}) {
   function render() { capMat.uniforms.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); renderer.render(scene, camera); }
   // THREE.Timer exists in newer three.js; older versions use THREE.Clock
   const timer = THREE.Timer ? new THREE.Timer() : null, clock = timer ? null : new THREE.Clock();
-  renderer.setAnimationLoop((t) => {
+  const loop = (t) => {
     let dt; if (timer) { timer.update(t); dt = timer.getDelta(); } else dt = clock.getDelta();
     step(Math.min(dt, 1 / 20)); render();
-  });
+  };
+  renderer.setAnimationLoop(loop);
+  let io = null;
+  if (o.pauseOffscreen && typeof IntersectionObserver !== 'undefined') {
+    io = new IntersectionObserver(([en]) => {
+      if (en.isIntersecting) { if (timer) timer.reset && timer.reset(); else clock.getDelta(); renderer.setAnimationLoop(loop); }
+      else renderer.setAnimationLoop(null);
+    });
+    io.observe(container);
+  }
 
   return {
     scene, camera, renderer, step, state, turn, render, iceCheck: () => { let worst = -1; const v = new THREE.Vector3(); for (const ice of [...state.topIce, ...state.wallIce]) { const p = ice.node.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyQuaternion(ice.node.quaternion).add(ice.node.position); worst = Math.max(worst, Math.hypot(v.x, v.z) - wallR(v.y), v.y - LID_IN); } } return worst; },
     debug: () => ({ c: clip.constant, n: clip.normal.toArray(), table0: table[0], table90: table[90], table180: table[180] }),
-    setRotation(q) { state.q.copy(q); state.lastQ.copy(q); state.lastInput = state.time; },
+    setRotation(q) { state.q.copy(q); state.lastQ.copy(state.qTilt).multiply(q); state.lastInput = state.time; },
+    enableTilt, tiltNeedsTap: () => needsTap && !state.tiltOn,
     dispose() {
-      renderer.setAnimationLoop(null); ro.disconnect();
+      renderer.setAnimationLoop(null); ro.disconnect(); if (io) io.disconnect(); window.removeEventListener('deviceorientation', onOrient);
       el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerup', onUp); el.removeEventListener('pointercancel', onUp);
       el.removeEventListener('pointerenter', onEnter); el.removeEventListener('pointerleave', onLeave);
+      window.removeEventListener('pointermove', onWinMove); document.documentElement.removeEventListener('pointerleave', onWinLeave);
       renderer.dispose(); pmrem.dispose(); el.remove();
     },
   };
