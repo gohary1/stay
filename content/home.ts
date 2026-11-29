@@ -93,7 +93,6 @@ export const ourCorner = {
   /** the 3D chapter film (components/home/V60Film.tsx) */
   pour: {
     src: "/models/stay_pour_animated_v6.glb",
-    alt: "A 3D glass carafe pouring hot coffee into a paper cup, steam rising, on a loop.",
     sticker: "worth the wait.",
     loading: "brewing…",
     error: "the pour couldn't load.",
