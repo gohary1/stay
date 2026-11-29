@@ -121,7 +121,8 @@ export function HeroFloaters() {
             className="hero-floater__bob"
             style={{ "--r0": `${item.rotate}deg`, "--dur": `${item.duration}s`, "--delay": `${item.delay}s` } as CSSProperties}
           >
-            <div style={{ filter: `blur(${item.blur}px)` }}>
+            {/* --hero-floater-blur (hero-tuning.ts) is the blurriest item's blur; the rest scale with it (14px = as designed) */}
+            <div style={{ filter: `blur(calc(${item.blur} * var(--hero-floater-blur, 14px) / 14))` }}>
               <Art kind={item.kind} />
             </div>
           </div>

@@ -141,8 +141,10 @@
   .hero-title {
     position: relative;
     z-index: 0;
-    font-size: clamp(3.25rem, 9vw, 9.5rem);
-    line-height: 0.88;
+    /* --hero-* variables come from components/home/hero-tuning.ts (a <style> per screen size, in Hero.tsx);
+       the second value in each var() is the original size, used where a value is null */
+    font-size: var(--hero-title-size, clamp(3.25rem, 9vw, 9.5rem));
+    line-height: var(--hero-title-lh, 0.88);
     letter-spacing: -0.02em;
     font-weight: 900;
     font-variation-settings: "wdth" 112;
@@ -186,11 +188,11 @@
   .hero-cup {
     position: relative;
     z-index: 10;
-    width: clamp(220px, 21vw, 370px);
+    width: var(--hero-cup-w, clamp(220px, 21vw, 370px));
     aspect-ratio: 1 / 1.45;
     /* desktop mouse parallax, like the floating bits (--mx / --my come from HeroFloaters;
        they stay 0 on touch screens and with reduced motion, so this does nothing there) */
-    transform: translate3d(calc(var(--mx, 0) * -44px), calc(var(--my, 0) * -30px), 0);
+    transform: translate3d(calc(var(--mx, 0) * -44px), calc(var(--my, 0) * -30px + var(--hero-cup-y, 0px)), 0);
   }
   .hero-cup__canvas {
     position: absolute;
@@ -251,6 +253,9 @@
   }
 
   /* floating toppers / ice / beans */
+  .hero-floaters {
+    opacity: var(--hero-floater-opacity, 1);
+  }
   .hero-floater {
     transform: translate3d(
       calc(var(--mx, 0) * var(--d) * -1px),
@@ -267,14 +272,14 @@
   /* tablet: 768–1023 */
   @media (768px <= width < 1024px) {
     .hero-cup {
-      width: 26vw;
+      width: var(--hero-cup-w, 26vw);
     }
   }
 
   /* phones: three lines, cup below the kicker overlapping the lower half of the headline */
   @media (width < 768px) {
     .hero-title {
-      font-size: clamp(3rem, 15.5vw, 7rem);
+      font-size: var(--hero-title-size, clamp(3rem, 15.5vw, 7rem));
       align-self: start;
     }
     .hero-line--a,
@@ -282,7 +287,7 @@
       display: block;
     }
     .hero-cup {
-      width: 54vw;
+      width: var(--hero-cup-w, 54vw);
       align-self: start;
       /* the straw fills the top ~quarter of the box, so this puts the cup body over the
          bottom of "little" and over "longer." while keeping "little" readable */

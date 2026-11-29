@@ -1,11 +1,21 @@
 "use client"
 
 import dynamic from "next/dynamic"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { hero } from "@/content/home"
+import { heroCupLook, heroTuningDefaults, type CupLook } from "./hero-tuning"
 
 // three.js only runs in the browser — load it after the page, so the headline shows instantly
 const StayCup = dynamic(() => import("@/components/three/StayCup"), { ssr: false })
+
+// DEV ONLY: the hero tuning panel (/?tune). In a production build this is `null`
+// and the import is dropped, so the panel's code never ships.
+const TunePanel =
+  process.env.NODE_ENV === "development" ? dynamic(() => import("./dev/TunePanel"), { ssr: false }) : null
+const noSubscribe = () => () => {}
+const hasTuneParam = () => new URLSearchParams(window.location.search).has("tune")
+// the cup's look for this screen width, picked once when the page loads ("" on the server)
+const cupLookAtLoad = () => JSON.stringify(heroCupLook(heroTuningDefaults, window.innerWidth))
 
 /**
  * The 3D stay. cup, standing in front of the hero headline.
@@ -22,6 +32,11 @@ const StayCup = dynamic(() => import("@/components/three/StayCup"), { ssr: false
  */
 export function HeroCup() {
   const { model, sticker } = hero
+  // cup look (components/home/hero-tuning.ts), chosen by screen width; the dev panel can override it
+  const loadLook = useSyncExternalStore(noSubscribe, cupLookAtLoad, () => "")
+  const [override, setOverride] = useState<CupLook | null>(null)
+  const cup: CupLook | null = override ?? (loadLook ? (JSON.parse(loadLook) as CupLook) : null)
+  const tuning = useSyncExternalStore(noSubscribe, () => !!TunePanel && hasTuneParam(), () => false)
   const [ready, setReady] = useState(false)
   const [shown, setShown] = useState(false)
   const canvas = useRef<HTMLDivElement>(null)
@@ -93,18 +108,23 @@ export function HeroCup() {
       <span className="sr-only">{model.alt}</span>
 
       <div ref={canvas} className="hero-cup__canvas" data-shown={shown || undefined}>
-        <StayCup
-          src={model.src}
-          background={null}
-          coffeeBrightness={1.25}
-          exposure={1.15}
-          onReady={() => {
-            setReady(true)
-            // tells the preloader the cup is in (components/layout/preloader-engine.ts)
-            window.dispatchEvent(new Event("stay:cup-ready"))
-          }}
-          tiltButtonClassName="absolute bottom-1 left-1/2 inline-flex min-h-10 -translate-x-1/2 cursor-pointer items-center whitespace-nowrap rounded-full border-[1.5px] border-roast bg-cream px-4 font-sans text-[13px] font-bold leading-none text-roast transition-colors hover:bg-roast hover:text-cream pointer-fine:hidden"
-        />
+        {cup && (
+          <StayCup
+            src={model.src}
+            background={null}
+            coffeeBrightness={cup.coffeeBrightness}
+            exposure={cup.exposure}
+            iceReaction={cup.iceReaction}
+            tiltStrength={cup.tiltStrength}
+            autoReturn={cup.autoReturn}
+            onReady={() => {
+              setReady(true)
+              // tells the preloader the cup is in (components/layout/preloader-engine.ts)
+              window.dispatchEvent(new Event("stay:cup-ready"))
+            }}
+            tiltButtonClassName="absolute bottom-1 left-1/2 inline-flex min-h-10 -translate-x-1/2 cursor-pointer items-center whitespace-nowrap rounded-full border-[1.5px] border-roast bg-cream px-4 font-sans text-[13px] font-bold leading-none text-roast transition-colors hover:bg-roast hover:text-cream pointer-fine:hidden"
+          />
+        )}
       </div>
 
       <p className="hero-sticker" data-anim="hero-sticker">
@@ -118,6 +138,8 @@ export function HeroCup() {
         </svg>
         {model.hint}
       </p>
+
+      {TunePanel && tuning && <TunePanel onCupChange={setOverride} />}
     </div>
   )
 }

@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/Button"
 import { Label } from "@/components/ui/Typography"
 import { HeroCup } from "./HeroCup"
 import { HeroFloaters } from "./HeroFloaters"
+import { heroTuningCss, heroTuningDefaults } from "./hero-tuning"
 
 /**
  * Centered "cup through the words" hero.
@@ -18,6 +19,8 @@ export function Hero() {
 
   return (
     <section aria-labelledby="hero-title" data-anim="hero" className="hero relative isolate flex items-center overflow-hidden">
+      {/* layout numbers per screen size from hero-tuning.ts (cup size/offset, headline size/spacing, floaters) */}
+      <style dangerouslySetInnerHTML={{ __html: heroTuningCss(heroTuningDefaults) }} />
       <HeroFloaters />
 
       <div className="relative mx-auto flex w-full flex-col items-center px-5 pb-14 pt-24 text-center sm:px-8 md:pb-16 md:pt-6">
