@@ -1,5 +1,6 @@
-import { preloader } from "@/content/preloader"
-import { preloaderEngine, preloaderHead, type PreloaderOptions } from "./preloader-engine"
+import { preloaderEngine, preloaderHead } from "./preloader-engine"
+import { PRELOADER_KEY, PRELOADER_SITE_ID, preloaderDefaults, preloaderOptions } from "./preloader-timing"
+import { PreloaderDevTune } from "./PreloaderDevTune"
 
 /**
  * The stay. preloader: roast screen, the letters drop in and hop, the dot lands, the curtain lifts.
@@ -9,25 +10,17 @@ import { preloaderEngine, preloaderHead, type PreloaderOptions } from "./preload
  * starts before the site's JS has downloaded. That's what keeps it under 3 s on a slow connection.
  * Plays on every full page load: the full version the first time in a browser, then a quicker one
  * (localStorage "stay-preloaded"); see PreloaderHeadScript. Client-side page changes never show it.
- * Styles: the "preloader" block in app/globals.css. Quotes + timing: content/preloader.ts.
+ * Styles: the "preloader" block in app/globals.css. Quotes: content/preloader.ts.
+ * Timing: preloaderDefaults in components/layout/preloader-timing.ts (dev: /?tune=preloader).
  *
  * suppressHydrationWarning: the inline script adds classes and the quote text before React
  * hydrates, on purpose. React leaves them alone.
  */
 
-export const PRELOADER_KEY = "stay-preloaded"
-const SITE_ID = "stay-site"
+export { PRELOADER_KEY }
+const SITE_ID = PRELOADER_SITE_ID
 
-const options: PreloaderOptions = {
-  id: "stay-preloader",
-  siteId: SITE_ID,
-  key: PRELOADER_KEY,
-  minShow: preloader.minShow,
-  readyCap: preloader.readyCap,
-  fast: preloader.fast,
-  quotes: preloader.quotes,
-  log: process.env.NODE_ENV !== "production",
-}
+const options = preloaderOptions(preloaderDefaults)
 
 const json = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c")
 const headScript = `(${preloaderHead.toString()})(${json(PRELOADER_KEY)})`
@@ -80,6 +73,8 @@ export function Preloader() {
         </div>
       </div>
       <script dangerouslySetInnerHTML={{ __html: engineScript }} />
+      {/* dev only: the "preloader" group of the tuning panel (renders nothing) */}
+      <PreloaderDevTune />
     </>
   )
 }

@@ -3,6 +3,7 @@ import localFont from "next/font/local"
 import { site } from "@/content/site"
 import { SmoothScroll } from "@/components/motion/SmoothScroll"
 import { Preloader, PreloaderHeadScript, PreloaderSite } from "@/components/layout/Preloader"
+import { DevTune } from "@/components/dev/DevTune"
 import "./globals.css"
 
 // All fonts are self-hosted from app/fonts (licences alongside). Nothing is fetched from Google.
@@ -71,6 +72,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SmoothScroll>
           <PreloaderSite>{children}</PreloaderSite>
         </SmoothScroll>
+        {/* dev only: tuning panel on ?tune (renders nothing in production) */}
+        <DevTune />
       </body>
     </html>
   )

@@ -782,7 +782,8 @@ html.lenis body {
   }
   .preloader__edge {
     bottom: 0;
-    height: 14vh;
+    /* --pl-* come from preloaderDefaults (components/layout/preloader-timing.ts), set by the engine */
+    height: var(--pl-curve, 14vh);
     border-radius: 0 0 50% 50% / 0 0 100% 100%;
     transform-origin: 50% 100%;
     transform: scaleY(0);
@@ -841,16 +842,16 @@ html.lenis body {
 
   /* waiting: letters hop one after another, like tapping their feet */
   .preloader.is-waiting .preloader__L:not(.preloader__L--dot) .preloader__h {
-    animation: preloader-hop 1.05s cubic-bezier(0.45, 0, 0.4, 1) infinite;
+    animation: preloader-hop var(--pl-hop-dur, 1.05s) cubic-bezier(0.45, 0, 0.4, 1) infinite;
   }
   .preloader.is-waiting .preloader__L:nth-child(2) .preloader__h {
-    animation-delay: 0.13s;
+    animation-delay: var(--pl-hop-stagger, 0.13s);
   }
   .preloader.is-waiting .preloader__L:nth-child(3) .preloader__h {
-    animation-delay: 0.26s;
+    animation-delay: calc(var(--pl-hop-stagger, 0.13s) * 2);
   }
   .preloader.is-waiting .preloader__L:nth-child(4) .preloader__h {
-    animation-delay: 0.39s;
+    animation-delay: calc(var(--pl-hop-stagger, 0.13s) * 3);
   }
   @media (prefers-reduced-motion: reduce) {
     .preloader.is-waiting .preloader__h {
@@ -881,7 +882,7 @@ html.lenis body {
     transform: translateY(0) scale(1.07, 0.92);
   }
   40% {
-    transform: translateY(-16%) scale(0.95, 1.06);
+    transform: translateY(calc(var(--pl-hop-h, 16%) * -1)) scale(0.95, 1.06);
   }
   60% {
     transform: translateY(0) scale(1.08, 0.91);
