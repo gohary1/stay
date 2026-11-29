@@ -199,15 +199,11 @@
        a full 360° without the straw being cut off. The camera sizes the cup by height, so widening
        doesn't make the cup bigger, and the box (layout) stays the same size. */
     inset: 0 -22.5%;
+    /* hidden until the entrance flight starts (HeroCup.tsx animates it in from the bottom middle) */
     opacity: 0;
-    transform: scale(0.92);
-    transition:
-      opacity 0.6s ease-out,
-      transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .hero-cup__canvas[data-ready] {
+  .hero-cup__canvas[data-shown] {
     opacity: 1;
-    transform: none;
   }
 
   .hero-sticker {
@@ -315,10 +311,6 @@
     .hero-fade,
     .hero-floater__bob {
       animation: none;
-    }
-    .hero-cup__canvas {
-      transition: none;
-      transform: none;
     }
   }
 }
@@ -873,10 +865,6 @@ html.lenis body {
   html.preloader-wait .hero-line > span,
   html.preloader-wait .hero-fade {
     animation-play-state: paused;
-  }
-  html.preloader-wait .hero-cup__canvas[data-ready] {
-    opacity: 0;
-    transform: scale(0.92);
   }
 }
 
