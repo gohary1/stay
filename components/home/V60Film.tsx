@@ -1,0 +1,261 @@
+"use client"
+
+import dynamic from "next/dynamic"
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { ourCorner } from "@/content/home"
+import { Label } from "@/components/ui/Typography"
+import type { FilmSceneHandle } from "@/components/three/V60FilmScene"
+import { bezier, clamp01, curveOf, filmLengthVars, FILM_PHONE_MAX, v60FilmDefaults, type V60FilmTuning } from "./v60-film"
+
+// three.js only runs in the browser — load it after the page
+const V60FilmScene = dynamic(() => import("@/components/three/V60FilmScene"), { ssr: false })
+// DEV ONLY: the film's group for the shared tuning panel (?tune=pour)
+const loadFilmTune = process.env.NODE_ENV === "development" ? () => import("./dev/v60-film-tune") : null
+
+const { pour, steps } = ourCorner
+const WORDS = steps.map((s) => s.title)
+const COUNT = steps.length
+const pad = (n: number) => String(n).padStart(2, "0")
+const stickerSplit = pour.sticker.lastIndexOf(" ")
+
+const REDUCE = "(prefers-reduced-motion: reduce)"
+const subscribeReduce = (cb: () => void) => {
+  const mq = window.matchMedia(REDUCE)
+  mq.addEventListener("change", cb)
+  return () => mq.removeEventListener("change", cb)
+}
+const getReduce = () => window.matchMedia(REDUCE).matches
+
+/**
+ * "our corner" chapter film. The stage pins (sticky inside a tall wrapper, pure CSS in globals.css)
+ * and scrolling drives the camera through five shots: establish → grind → bloom → pour → wait.
+ * - Scroll position → film position p (0..4), eased so the camera glides instead of stepping.
+ * - This file moves the HTML layers (intro, chapter text, progress, sticker); the 3D film is
+ *   V60FilmScene, which only renders when this loop asks it to (so it pauses off screen).
+ * - The four chapters are real text (h3 + line each), stacked bottom-left and faded in one at a time.
+ * - Reduced motion: no pinning, no camera moves — the wide "wait" shot once, the chapters as a list below.
+ */
+export function V60Film() {
+  const filmRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const introRef = useRef<HTMLElement>(null)
+  const hintRef = useRef<HTMLParagraphElement>(null)
+  const stickerRef = useRef<HTMLParagraphElement>(null)
+  const chapRefs = useRef<(HTMLLIElement | null)[]>([])
+  const progRefs = useRef<(HTMLDivElement | null)[]>([])
+  const fillRefs = useRef<(HTMLElement | null)[]>([])
+  const scene = useRef<FilmSceneHandle | null>(null)
+  const tuning = useRef<V60FilmTuning>(v60FilmDefaults)
+  const forced = useRef<number | null>(null)
+
+  const still = useSyncExternalStore(subscribeReduce, getReduce, () => false)
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading")
+  const handleReady = useCallback((h: FilmSceneHandle) => {
+    scene.current = h
+    setStatus("ready")
+  }, [])
+  const handleError = useCallback(() => setStatus("error"), [])
+
+  // only start the 3D film when it's about a screen away, so it doesn't compete with the hero cup
+  const [near, setNear] = useState(false)
+  useEffect(() => {
+    const el = filmRef.current
+    if (!el) return
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return
+        setNear(true)
+        io.disconnect()
+      },
+      { rootMargin: "100% 0px" },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+
+  // the film loop: runs only while the section is on screen
+  useEffect(() => {
+    const film = filmRef.current
+    const stage = stageRef.current
+    if (!film || !stage || still) return
+    const phone = window.matchMedia(`(max-width: ${FILM_PHONE_MAX}px)`)
+    const bouncy = curveOf("bouncy")
+    const written = new Map<HTMLElement, Record<string, string>>()
+    const set = (el: HTMLElement | null, prop: "opacity" | "transform", v: string) => {
+      if (!el) return
+      const prev = written.get(el) ?? {}
+      if (prev[prop] === v) return
+      prev[prop] = v
+      written.set(el, prev)
+      el.style[prop] = v
+    }
+
+    const apply = (p: number) => {
+      const introOp = 1 - clamp01(p / 0.35)
+      set(introRef.current, "opacity", introOp.toFixed(3))
+      set(introRef.current, "transform", `translateY(${(-p * 40).toFixed(1)}px)`)
+      set(hintRef.current, "opacity", (0.6 * introOp).toFixed(3))
+      const c = Math.min(COUNT - 1, Math.floor(p))
+      const inChap = clamp01((p - c - 0.12) / 0.25) * (c === COUNT - 1 ? 1 : 1 - clamp01((p - c - 0.88) / 0.12))
+      chapRefs.current.forEach((el, i) => {
+        const o = i === c ? inChap : 0
+        set(el, "opacity", o.toFixed(3))
+        set(el, "transform", `translateY(${((1 - o) * 24).toFixed(1)}px)`)
+      })
+      progRefs.current.forEach((el, i) => {
+        if (el && el.hasAttribute("data-on") !== (i === c)) el.toggleAttribute("data-on", i === c)
+        const fill = clamp01(p - i).toFixed(3)
+        set(fillRefs.current[i], "transform", phone.matches ? `scaleX(${fill})` : `scaleY(${fill})`)
+      })
+      const st = clamp01((p - (COUNT - 0.5)) / 0.25)
+      const pop = st < 1 ? bezier(st, bouncy) : 1
+      set(stickerRef.current, "transform", `rotate(-7deg) scale(${pop.toFixed(3)})`)
+    }
+
+    let raf = 0
+    let last = 0
+    let p = -1
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick)
+      const dt = last ? Math.min((now - last) / 1000, 1 / 20) : 0
+      last = now
+      const r = film.getBoundingClientRect()
+      const len = film.offsetHeight - stage.offsetHeight
+      const target = clamp01(-r.top / Math.max(1, len)) * COUNT
+      if (forced.current != null) p = forced.current
+      else if (p < 0) p = target // first frame: start where the page is
+      else p += (target - p) * (1 - Math.exp(-dt * 7)) // glide towards the scroll position
+      apply(p)
+      scene.current?.frame(p, dt)
+    }
+    const start = () => {
+      if (!raf) raf = requestAnimationFrame(tick)
+    }
+    const stop = () => {
+      cancelAnimationFrame(raf)
+      raf = 0
+      last = 0
+    }
+    const io = new IntersectionObserver(([entry]) => (entry.isIntersecting ? start() : stop()))
+    io.observe(film)
+
+    if (process.env.NODE_ENV === "development") {
+      // for testing / screenshots: window.__v60Film(2.7) jumps the film, window.__v60Film(null) hands it back to the scroll
+      ;(window as unknown as { __v60Film?: (v: number | null) => void }).__v60Film = (v) => {
+        forced.current = v
+      }
+    }
+
+    return () => {
+      stop()
+      io.disconnect()
+      // switching to reduced motion: drop the inline styles so the CSS list layout shows
+      for (const el of written.keys()) {
+        el.style.opacity = ""
+        el.style.transform = ""
+      }
+    }
+  }, [still])
+
+  // dev + ?tune=pour: let the panel drive the film
+  useEffect(() => {
+    if (!loadFilmTune || !new URLSearchParams(window.location.search).has("tune")) return
+    let off: (() => void) | undefined
+    let gone = false
+    loadFilmTune().then((m) => {
+      if (gone) return
+      off = m.registerV60FilmTuning({
+        set: (values) => {
+          tuning.current = values
+          const film = filmRef.current
+          if (film) for (const [k, v] of Object.entries(filmLengthVars(values))) film.style.setProperty(k, v)
+        },
+      })
+    })
+    return () => {
+      gone = true
+      off?.()
+    }
+  }, [])
+
+  return (
+    <div ref={filmRef} className="film" style={filmLengthVars(v60FilmDefaults)}>
+      <div ref={stageRef} className="film-stage">
+        {/* the 3D box (decorative): canvas, loading text and sticker */}
+        <div className="film-canvas" aria-hidden="true">
+          {near && (
+            <V60FilmScene
+              src={pour.src}
+              words={WORDS}
+              tuning={tuning}
+              still={still}
+              onReady={handleReady}
+              onError={handleError}
+            />
+          )}
+          <p className="film-status" data-hidden={status === "ready" ? "" : undefined}>
+            {status === "error" ? pour.error : pour.loading}
+          </p>
+          <p ref={stickerRef} className="film-sticker">
+            {pour.sticker.slice(0, stickerSplit)}
+            <br />
+            {pour.sticker.slice(stickerSplit + 1)}
+          </p>
+        </div>
+
+        <header ref={introRef} className="film-intro">
+          <Label className="text-cream/70">{ourCorner.label}</Label>
+          <h2 id="corner-title" className="film-title">
+            {ourCorner.title}
+          </h2>
+          <p className="film-sub">{ourCorner.subline}</p>
+        </header>
+
+        <ol className="film-chapters">
+          {steps.map((step, i) => (
+            <li
+              key={step.title}
+              ref={(el) => {
+                chapRefs.current[i] = el
+              }}
+              className="film-chap"
+            >
+              <span className="film-chap__n">
+                {pad(i + 1)} / {pad(COUNT)}
+              </span>
+              <h3 className="film-chap__title">{step.title}</h3>
+              <p className="film-chap__line">{step.line}</p>
+            </li>
+          ))}
+        </ol>
+
+        <div className="film-prog" aria-hidden="true">
+          {steps.map((step, i) => (
+            <div
+              key={step.title}
+              ref={(el) => {
+                progRefs.current[i] = el
+              }}
+              className="film-prog__item"
+            >
+              <span>
+                {pad(i + 1)} {step.title}
+              </span>
+              <i>
+                <b
+                  ref={(el) => {
+                    fillRefs.current[i] = el
+                  }}
+                />
+              </i>
+            </div>
+          ))}
+        </div>
+
+        <p ref={hintRef} aria-hidden="true" className="film-hint">
+          {pour.scrollHint}
+        </p>
+      </div>
+    </div>
+  )
+}

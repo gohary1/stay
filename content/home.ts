@@ -90,15 +90,17 @@ export const ourCorner = {
   title: "good things drip slow.",
   subline: "a perfect v60, poured by hand, every single cup.",
   side: "A slow bar, a few good seats by the window, and nowhere you need to be. Watch your coffee get poured, then take all the time you want with it.",
-  /** the 3D pour, centre stage */
+  /** the 3D chapter film (components/home/V60Film.tsx) */
   pour: {
     src: "/models/stay_pour_animated_v6.glb",
     alt: "A 3D glass carafe pouring hot coffee into a paper cup, steam rising, on a loop.",
     sticker: "worth the wait.",
     loading: "brewing…",
+    error: "the pour couldn't load.",
+    scrollHint: "scroll",
   },
   /**
-   * The four v60 steps around the pour (01–02 on the left, 03–04 on the right on desktop).
+   * The four v60 steps = the film's four chapters (also the giant words behind the model).
    * TODO: confirm with client before launch
    */
   steps: [

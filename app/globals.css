@@ -342,10 +342,9 @@
 }
 
 /* ------------------------------------------------------------------
-   "our corner" — roast stage with the 3D pour + the four v60 steps
-   (components/home/OurCorner.tsx, CornerPour.tsx)
-   ≥768px with motion allowed: the stage pins (sticky inside a 250vh track)
-   and the steps light up as you scroll. Phones / reduced motion: no pinning.
+   "our corner" — the scroll-driven v60 chapter film on a roast band,
+   then the photo row (components/home/OurCorner.tsx, V60Film.tsx)
+   The film pins (sticky inside a tall wrapper); reduced motion: no pinning.
    Only transform + opacity are animated.
 ------------------------------------------------------------------- */
 @layer components {
@@ -363,6 +362,8 @@
     background: var(--color-roast);
     color: var(--color-cream);
     border-radius: 56px;
+    /* clip (not hidden): rounds the film's corners without breaking the sticky stage inside */
+    overflow: clip;
   }
   @media (width >= 640px) {
     .corner-band {
@@ -370,193 +371,242 @@
     }
   }
 
-  .corner-stage {
-    /* model box size: 90vw on phones, clamp(320px, 42vw, 680px) from 768px */
-    --model: 90vw;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 4.5rem 5vw 3.5rem;
+  /* ---------- the chapter film (components/home/V60Film.tsx) ----------
+     The wrapper is tall (one screen + 4 chapters); the stage is sticky inside it.
+     Scroll length per chapter comes from v60FilmDefaults via --film-chapter / --film-chapter-phone. */
+  .film {
+    position: relative;
+    height: calc(100svh + 4 * var(--film-chapter, 125vh));
+  }
+  @media (width <= 700px) {
+    .film {
+      height: calc(100svh + 4 * var(--film-chapter-phone, 90vh));
+    }
+  }
+  .film-stage {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100svh;
+    overflow: hidden;
+    color: var(--color-cream);
+  }
+  .film-canvas {
+    position: absolute;
+    inset: 0;
+    background: var(--color-roast);
+  }
+  .film-status {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 14px;
+    color: color-mix(in srgb, var(--color-cream) 70%, transparent);
+    pointer-events: none;
+    transition: opacity 0.5s ease-out;
+  }
+  .film-status[data-hidden] {
+    opacity: 0;
   }
 
-  .corner-head {
+  .film-intro {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 6vh;
+    padding: 0 5vw;
     text-align: center;
+    pointer-events: none;
   }
-  .corner-title {
-    margin-top: 1rem;
-    font-size: clamp(3rem, 7vw, 7rem);
-    line-height: 0.95;
-    font-weight: 700;
+  .film-title {
+    margin: 10px 0 8px;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-stretch: 115%;
+    font-size: clamp(2.4rem, 6.2vw, 6rem);
+    line-height: 0.9;
+    letter-spacing: -0.02em;
     text-transform: lowercase;
-    color: var(--color-cream);
     text-wrap: balance;
   }
-  .corner-sub {
-    margin: 1.1rem auto 0;
-    max-width: 34ch;
-    font-size: var(--text-body-lg);
-    line-height: 1.5;
-    color: color-mix(in srgb, var(--color-cream) 82%, transparent);
+  .film-sub {
+    margin: 0;
+    font-size: clamp(14px, 1.4vw, 18px);
+    color: color-mix(in srgb, var(--color-cream) 85%, transparent);
   }
 
-  .corner-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr); /* the column may shrink, so the model never pushes past the edges */
-    justify-items: center;
-    gap: 2.5rem;
-    width: 100%;
-    margin-top: 2rem;
-  }
-
-  /* the model box: final size from the first paint, so nothing shifts when it loads */
-  .corner-model {
-    position: relative;
-    width: var(--model);
-    max-width: 100%; /* never wider than the stage (90vw + a desktop scrollbar would overflow at 320px) */
-    aspect-ratio: 1;
-  }
-  .corner-sticker {
-    position: absolute;
-    top: 5%;
-    right: 2%;
-    max-width: 11ch;
-    rotate: 7deg;
-    pointer-events: none;
-    border-radius: 28px 36px 30px 40px;
-    background: var(--color-cream);
-    color: var(--color-roast);
-    padding: 0.55rem 1rem 0.6rem;
-    font-family: var(--font-hand);
-    font-weight: 700;
-    font-size: clamp(18px, 1.6vw, 24px);
-    line-height: 1.05;
-    text-align: center;
-  }
-
-  /* steps: a simple list under the model on phones */
-  .corner-steps {
-    display: grid;
-    gap: 1.5rem;
-    width: 100%;
-    max-width: 26rem;
+  /* the four chapters: stacked bottom-left, the film fades the current one in */
+  .film-chapters {
+    margin: 0;
+    padding: 0;
     list-style: none;
   }
-  .corner-step {
-    display: grid;
-    grid-template-columns: 2.75rem 1fr;
-    column-gap: 0.5rem;
-    align-items: baseline;
+  .film-chap {
+    position: absolute;
+    left: clamp(20px, 5vw, 72px);
+    bottom: clamp(28px, 8vh, 88px);
+    max-width: min(420px, 80vw);
+    pointer-events: none;
+    opacity: 0;
   }
-  .corner-step__num {
-    grid-row: 1 / span 2;
-    font-size: 14px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
+  .film-chap__n {
+    font-size: 13px;
+    letter-spacing: 0.25em;
     color: var(--color-caramel); /* 6.2:1 on roast */
   }
-  .corner-step__title {
-    font-size: clamp(1.6rem, 2.4vw, 2.4rem);
+  .film-chap__title {
+    margin: 6px 0;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-stretch: 110%;
+    font-size: clamp(2.6rem, 6vw, 5.6rem);
+    line-height: 0.9;
+  }
+  .film-chap__line {
+    margin: 0;
+    font-size: clamp(15px, 1.4vw, 19px);
+    color: color-mix(in srgb, var(--color-cream) 85%, transparent);
+  }
+
+  /* progress: four bars on the right (a row of four at the top on phones) */
+  .film-prog {
+    position: absolute;
+    right: clamp(20px, 4vw, 56px);
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    pointer-events: none;
+  }
+  .film-prog__item {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    opacity: 0.45;
+    transition: opacity 0.3s;
+  }
+  .film-prog__item[data-on] {
+    opacity: 1;
+  }
+  .film-prog__item i {
+    position: relative;
+    display: block;
+    width: 3px;
+    height: 26px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--color-cream) 25%, transparent);
+  }
+  .film-prog__item b {
+    position: absolute;
+    inset: 0;
+    background: var(--color-cream);
+    transform: scaleY(0);
+    transform-origin: top;
+  }
+
+  .film-sticker {
+    position: absolute;
+    left: 58%;
+    top: 22%;
+    padding: 12px 20px;
+    border-radius: 40px;
+    background: var(--color-cream);
+    color: var(--color-roast);
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(16px, 1.6vw, 22px);
     line-height: 1.05;
-    font-weight: 700;
-    color: var(--color-cream);
+    text-align: center;
+    transform: rotate(-7deg) scale(0);
+    transform-origin: 20% 80%;
+    pointer-events: none;
   }
-  .corner-step__line {
-    margin-top: 0.3rem;
-    font-size: 15px;
-    line-height: 1.45;
-    color: color-mix(in srgb, var(--color-cream) 78%, transparent);
-  }
-
-  /* tablet + desktop: two steps left of the model, two right */
-  @media (width >= 768px) {
-    .corner-stage {
-      --model: clamp(320px, 42vw, 680px);
-      padding-inline: 2rem;
-    }
-    .corner-grid {
-      grid-template-columns: minmax(0, 1fr) var(--model) minmax(0, 1fr);
-      grid-template-rows: 1fr 1fr;
-      column-gap: clamp(1.25rem, 4vw, 4.5rem);
-      row-gap: 0;
-      max-width: 1320px;
-    }
-    .corner-model {
-      grid-column: 2;
-      grid-row: 1 / span 2;
-    }
-    .corner-steps {
-      display: contents;
-    }
-    .corner-steps__item {
-      width: 100%;
-      max-width: 15rem;
-      padding-block: 1.25rem;
-    }
-    .corner-steps__item:nth-child(1),
-    .corner-steps__item:nth-child(3) {
-      align-self: end;
-    }
-    .corner-steps__item:nth-child(2),
-    .corner-steps__item:nth-child(4) {
-      align-self: start;
-    }
-    .corner-steps__item:nth-child(-n + 2) {
-      grid-column: 1;
-      justify-self: end;
-      text-align: right;
-      --from: -16px;
-    }
-    .corner-steps__item:nth-child(1) {
-      grid-row: 1;
-    }
-    .corner-steps__item:nth-child(2) {
-      grid-row: 2;
-    }
-    .corner-steps__item:nth-child(n + 3) {
-      grid-column: 3;
-      justify-self: start;
-      --from: 16px;
-    }
-    .corner-steps__item:nth-child(3) {
-      grid-row: 1;
-    }
-    .corner-steps__item:nth-child(4) {
-      grid-row: 2;
-    }
-    .corner-step {
-      display: block;
-    }
-    .corner-step__num {
-      display: block;
-      margin-bottom: 0.35rem;
-    }
+  .film-hint {
+    position: absolute;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    opacity: 0.6;
+    pointer-events: none;
   }
 
-  /* the scroll story: pin the stage, light the steps one by one */
-  @media (width >= 768px) and (prefers-reduced-motion: no-preference) {
-    .corner-track {
-      height: 250vh;
-    }
-    .corner-stage {
-      position: sticky;
-      top: 0;
-      height: 100vh;
-      height: 100svh;
-      justify-content: center;
-      padding-block: 1.5rem;
-      /* also never taller than the screen leaves room for, so the pinned stage always fits */
-      --model: max(260px, min(clamp(320px, 42vw, 680px), calc(100svh - 17rem)));
-    }
-    .corner-step {
-      opacity: 0.3;
-      transform: translateX(var(--from, 0));
-      transition:
-        opacity 0.6s ease-out,
-        transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .corner-step[data-lit] {
-      opacity: 1;
+  @media (width <= 700px) {
+    .film-prog {
+      top: 16px;
+      right: 16px;
       transform: none;
+      flex-direction: row;
+      gap: 6px;
+    }
+    .film-prog__item span {
+      display: none;
+    }
+    .film-prog__item i {
+      width: 22px;
+      height: 3px;
+    }
+    .film-prog__item b {
+      transform: scaleX(0);
+      transform-origin: left;
+    }
+    .film-sticker {
+      left: 52%;
+      top: 18%;
+    }
+  }
+
+  /* reduced motion: no pinning — the wide "wait" shot once, the four chapters as a list below it */
+  @media (prefers-reduced-motion: reduce) {
+    .film {
+      height: auto;
+    }
+    .film-stage {
+      position: relative;
+      height: auto;
+      display: flex;
+      flex-direction: column;
+    }
+    /* intro above the still shot, so the heading never sits on the carafe */
+    .film-intro {
+      position: static;
+      order: -1;
+      padding: 4.5rem 5vw 0;
+    }
+    /* the still shot's box: fixed size from the first paint */
+    .film-canvas {
+      position: relative;
+      inset: auto;
+      height: 75svh;
+    }
+    .film-chapters {
+      display: grid;
+      gap: 1.5rem;
+      max-width: 26rem;
+      margin-inline: auto;
+      padding: 2.5rem 1.5rem 4rem;
+    }
+    .film-chap {
+      position: static;
+      max-width: none;
+      opacity: 1;
+    }
+    .film-chap__title {
+      font-size: clamp(2rem, 4vw, 3rem);
+    }
+    .film-sticker {
+      transform: rotate(-7deg);
+    }
+    .film-prog,
+    .film-hint {
+      display: none;
     }
   }
 
