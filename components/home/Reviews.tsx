@@ -3,11 +3,10 @@ import { Heading } from "@/components/ui/Typography"
 import { Button } from "@/components/ui/Button"
 import { ReviewRows } from "./ReviewRows"
 
-// Placeholder reviews must never ship: a production build with any placeholder review shows
-// only the heading and the button. In development the cards show, with a small tag.
+// For now the placeholder reviews show everywhere (local and live), always with the small
+// "placeholder reviews" tag above them. Swap in real reviews in content/reviews.ts and the tag goes away.
 const hasPlaceholders = reviews.some((r) => r.placeholder)
-const isProduction = process.env.NODE_ENV === "production"
-const showCards = reviews.length > 0 && !(isProduction && hasPlaceholders)
+const showCards = reviews.length > 0
 
 /** "tell us about your first cup." — two rows of review cards drifting in opposite directions. */
 export function Reviews() {

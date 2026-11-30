@@ -9,14 +9,14 @@ export const reviewsSection = {
     // TODO: swap for the Google reviews link when it arrives
     href: "https://maps.app.goo.gl/hZysj38PobbQ6qmS6",
   },
-  /** small dev-only tag shown above the cards while any review is a placeholder */
+  /** small tag shown above the cards while any review is a placeholder */
   placeholderTag: "placeholder reviews",
 }
 
 /**
- * PLACEHOLDERS — layout test only, not real people. These must NEVER ship.
- * While any review has `placeholder: true`, production builds show only the heading and the button.
- * Replace them with real reviews (and drop `placeholder`) to make the cards appear live.
+ * PLACEHOLDERS — layout test only, not real people. They show on the live site too for now,
+ * always under the "placeholder reviews" tag. Replace them with real reviews (and drop `placeholder`)
+ * before launch; the tag disappears once none are left.
  */
 export const reviews: Review[] = [
   { quote: "the v60 here is the slowest, best ten minutes of my week.", name: "placeholder · mariam", stars: 5, placeholder: true },
