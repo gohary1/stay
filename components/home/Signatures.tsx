@@ -1,3 +1,4 @@
+import { Fragment } from "react"
 import { signatures } from "@/content/home"
 import { getItem } from "@/content/menu"
 import { BlobCard, Container } from "@/components/ui/Container"
@@ -9,11 +10,6 @@ import { Reveal } from "@/components/motion/Reveal"
 
 const shapes = ["a", "b", "c", "d"] as const
 
-/**
- * The title with the first "o" of `donut.word` shown as a spinning pastry.
- * The real "o" stays in the text (just made invisible), so the heading still reads "…come back for."
- * for screen readers and search, and the pastry takes exactly the letter's place (see .donut-o in globals.css).
- */
 /**
  * Sour Gummy Bold's "o": ink 0.53em wide, 0.5em tall, sitting on the baseline; the span's top is the font's
  * ascent (0.996em above the baseline). The pastry is 0.5em + 2px, centred where the letter's ink is
@@ -29,43 +25,66 @@ const DONUT_STYLE = {
   pointerEvents: "none",
 } as const
 
-function DonutTitle() {
+/**
+ * The title, built letter by letter as it scrolls in (driven by HouseDrawing.tsx: each letter is a
+ * [data-house-l] span, words never break inside). The first "o" of `donut.word` is shown as a spinning
+ * pastry; the real "o" stays in place (just made invisible), so the pastry takes exactly the letter's place
+ * (see .donut-o in globals.css). Screen readers and search get the plain title from the sr-only copy.
+ */
+function LetterTitle() {
   const { title, donut } = signatures
   const at = title.indexOf(donut.word)
-  if (at < 0) return title
-  const o = at + donut.word.indexOf("o")
+  const o = at < 0 ? -1 : at + donut.word.indexOf("o")
+  const words = title.split(" ")
+  // where each word starts in the title (so the donut's letter can be found by position)
+  const starts = words.map((_, wi) => words.slice(0, wi).join(" ").length + (wi ? 1 : 0))
   return (
     <>
-      {title.slice(0, o)}
-      {/* sized in em right here (not only in CSS), so it's always letter-sized, never photo-sized */}
-      <span className="donut-o" style={{ position: "relative", color: "transparent" }}>
-        o
-        {/* eslint-disable-next-line @next/next/no-img-element -- tiny decorative 15KB webp, no optimisation needed */}
-        <img
-          src={donut.src}
-          alt=""
-          aria-hidden="true"
-          width={192}
-          height={192}
-          decoding="async"
-          style={DONUT_STYLE}
-        />
+      <span id="signatures-title" className="sr-only">
+        {title}
       </span>
-      {title.slice(o + 1)}
+      <span aria-hidden="true">
+        {words.map((w, wi) => {
+          const from = starts[wi]
+          return (
+            <Fragment key={wi}>
+              <span className="whitespace-nowrap">
+                {Array.from(w).map((c, ci) =>
+                  from + ci === o ? (
+                    // sized in em right here (not only in CSS), so it's always letter-sized, never photo-sized
+                    <span key={ci} className="house-l donut-o" data-house-l="" style={{ position: "relative", color: "transparent" }}>
+                      o
+                      {/* eslint-disable-next-line @next/next/no-img-element -- tiny decorative 15KB webp, no optimisation needed */}
+                      <img src={donut.src} alt="" width={192} height={192} decoding="async" style={DONUT_STYLE} />
+                    </span>
+                  ) : (
+                    <span key={ci} className="house-l" data-house-l="">
+                      {c}
+                    </span>
+                  ),
+                )}
+              </span>
+              {wi < words.length - 1 && " "}
+            </Fragment>
+          )
+        })}
+      </span>
     </>
   )
 }
 
 export function Signatures() {
   return (
-    <section aria-labelledby="signatures-title" className="py-20 sm:py-28" data-anim="signatures">
-      <Container>
+    <section aria-labelledby="signatures-title" className="house-next pb-20 sm:pb-28" data-anim="signatures" data-house="next">
+      {/* top padding (.house-next) leaves room for the part of the drawn house that hangs into this section;
+          z-[2]: above the drawing (z-1) */}
+      <Container className="relative z-[2]">
         <Reveal className="grid gap-6 md:grid-cols-[1.4fr_1fr] md:items-end">
           <div>
             <Label className="text-roast">{signatures.label}</Label>
             <Heading className="mt-4 text-roast">
-              <span id="signatures-title">
-                <DonutTitle />
+              <span data-house="heading">
+                <LetterTitle />
               </span>
             </Heading>
           </div>

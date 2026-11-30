@@ -43,7 +43,7 @@ function CardSet({ items, hidden }: { items: Review[]; hidden?: boolean }) {
 /**
  * The two drifting rows. Each track holds two identical sets and slides exactly one set's width, so the
  * loop is seamless. Screen readers get the first set of the top row only; everything else is a copy.
- * Pauses on hover / focus (CSS) and while off screen (here). Reduced motion: one still row you scroll sideways.
+ * Pauses on keyboard focus (CSS) and while off screen (here). Reduced motion: one still row you scroll sideways.
  */
 export function ReviewRows({ reviews }: { reviews: Review[] }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -55,7 +55,7 @@ export function ReviewRows({ reviews }: { reviews: Review[] }) {
     const el = ref.current
     if (!el || !("IntersectionObserver" in window)) return
     const io = new IntersectionObserver(([entry]) => el.toggleAttribute("data-offscreen", !entry.isIntersecting), {
-      rootMargin: "100px 0px",
+      rootMargin: "400px 0px",
     })
     io.observe(el)
     return () => io.disconnect()

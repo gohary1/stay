@@ -4,6 +4,7 @@ import { Footer } from "@/components/layout/Footer"
 import { Hero } from "@/components/home/Hero"
 import { WhyStay } from "@/components/home/WhyStay"
 import { Signatures } from "@/components/home/Signatures"
+import { HouseDrawing } from "@/components/home/HouseDrawing"
 import { TheSpace } from "@/components/home/TheSpace"
 import { MenuPreview } from "@/components/home/MenuPreview"
 import { MakeItYours } from "@/components/home/MakeItYours"
@@ -21,8 +22,11 @@ export default function Home() {
       <Nav autoHide />
       <main>
         <Hero />
-        <WhyStay />
-        <Signatures />
+        {/* the hand-drawn stay. house on the seam between these two (components/home/HouseDrawing.tsx) */}
+        <HouseDrawing>
+          <WhyStay />
+          <Signatures />
+        </HouseDrawing>
         <TheSpace />
         <MenuPreview />
         <MakeItYours />

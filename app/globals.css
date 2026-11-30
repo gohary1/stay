@@ -659,6 +659,12 @@
   .donut-o img {
     animation: donut-spin 14s linear infinite;
   }
+  /* phones: at the smaller title size the pastry reads a hair low next to the letters, so lift it 1.5px */
+  @media (width < 768px) {
+    .donut-o img {
+      margin-top: -1.5px;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .donut-o img {
       animation: none;
@@ -668,6 +674,81 @@
 @keyframes donut-spin {
   to {
     transform: rotate(1turn);
+  }
+}
+
+/* ------------------------------------------------------------------
+   The hand-drawn stay. house (components/home/HouseDrawing.tsx + house-drawing-engine.ts)
+   The drawing (z-1) sits behind all text (z-2), never catches clicks.
+   overflow: clip (not hidden), so it can never break sticky / pinned things.
+   Only transform + opacity are animated; reduced motion: everything shown.
+------------------------------------------------------------------- */
+@layer components {
+  .house-wrap {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+  }
+  .house-art {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  /* signatures: room at the top for the part of the house that hangs into it. The engine sets the exact
+     value; this fallback is the same formula with each screen's numbers (house-drawing.ts → houseSets:
+     width × 0.851 tall × the share that hangs), so nothing jumps when it arrives. */
+  .house-next {
+    /* phone: 43vw wide, 35% hanging */
+    padding-top: var(--house-nextpad, calc(min(43vw, 760px) * 0.2979 + 10vh));
+  }
+  @media (min-width: 768px) {
+    .house-next {
+      /* laptop: 23vw wide, 40% hanging */
+      padding-top: var(--house-nextpad, calc(min(23vw, 760px) * 0.3404 + 10vh));
+    }
+  }
+  @media (min-width: 2000px) {
+    .house-next {
+      /* desktop: 19vw wide, 15% hanging */
+      padding-top: var(--house-nextpad, calc(min(19vw, 760px) * 0.1277 + 10vh));
+    }
+  }
+
+  /* the "why stay" sentence: word by word (the engine sets each word's opacity) */
+  .house-w {
+    transition: opacity 0.25s;
+  }
+
+  /* the signatures title: letter by letter (only hidden once the engine runs, so it never stays invisible) */
+  .house-l {
+    display: inline-block;
+  }
+  .house-ready .house-l {
+    opacity: 0;
+    transform: translateY(0.45em) rotate(6deg);
+    transition:
+      opacity 0.35s,
+      transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .house-ready .house-l.is-on {
+    opacity: 1;
+    transform: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .house-w {
+      opacity: 1 !important;
+    }
+    .house-ready .house-l {
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
   }
 }
 
@@ -1371,8 +1452,8 @@ html.lenis body {
     animation-duration: var(--reviews-b, 65s);
     animation-direction: reverse;
   }
-  /* pause to read (hover or keyboard), and while the band is off screen */
-  .reviews:hover .reviews__track,
+  /* pause for keyboard users, and while the band is off screen. No hover pause: the mouse sits over the
+     band while you scroll past it, which kept it frozen until you'd scrolled all the way through. */
   .reviews:focus-within .reviews__track,
   .reviews__rows[data-offscreen] .reviews__track {
     animation-play-state: paused;
