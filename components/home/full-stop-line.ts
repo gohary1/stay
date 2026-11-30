@@ -101,8 +101,17 @@ const route: RoutePoint[] = [
 
 export const fullStopDefaults: FullStopTuning = {
   route,
-  // starts as a copy of the desktop route; tune it on a phone with /?tune=line → "edit path"
-  phoneRoute: route.map((p) => ({ ...p })),
+  // phones: down the right edge past the sticker, under the buttons, down the band's left edge
+  // (outside the text), then along the ground to the house. Tune with /?tune=line → "edit path" on a phone.
+  phoneRoute: [
+    { s: "hero", x: 0.955, y: 0.56 },
+    { s: "hero", x: 0.965, y: 0.86 },
+    { s: "hero", x: 0.7, y: 0.975 },
+    { s: "hero", x: 0.2, y: 0.975 },
+    { s: "band", x: 0.03, y: 0.3 },
+    { s: "band", x: 0.03, y: 0.75 },
+    { s: "band", x: 0.22, y: 0.975 },
+  ],
 
   lineWidth: 2.5,
   lineOpacity: 0.95,
