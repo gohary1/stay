@@ -12,7 +12,7 @@ export const site = {
 
   instagram: {
     handle: "@stay.coffeeplace",
-    url: "https://instagram.com/stay.coffeeplace",
+    url: "https://www.instagram.com/stay.coffeeplace/",
   },
 
   contact: {
@@ -47,12 +47,43 @@ export const site = {
   },
 
   footer: {
-    copyright: "© 2026 stay. coffee place",
+    kicker: "FOR ANOTHER CUP",
+    /** Footer link list. "contact" is added after these by the footer (WhatsApp if set, else visit). */
     links: [
+      { label: "our story", href: "/#story" },
       { label: "menu", href: "/menu" },
+      { label: "our corner", href: "/#corner" },
       { label: "visit", href: "/#visit" },
-      { label: "instagram", href: "https://instagram.com/stay.coffeeplace" },
     ],
+    contact: { label: "contact", fallbackHref: "/#visit" },
+    linksLabel: "footer",
+    /**
+     * Social icons, in this order. Leave a url empty ("") to hide that icon.
+     * whatsapp: a wa.me link, e.g. "https://wa.me/201234567890" — also used by the "contact" link.
+     */
+    social: {
+      instagram: { label: "stay. on instagram", url: "https://www.instagram.com/stay.coffeeplace/" },
+      tiktok: { label: "stay. on tiktok", url: "" },
+      whatsapp: { label: "message stay. on whatsapp", url: "" },
+      maps: { label: "stay. on google maps", url: "https://maps.app.goo.gl/hZysj38PobbQ6qmS6" },
+    },
+    socialLabel: "stay. elsewhere",
+    signup: {
+      title: "be a regular.",
+      subtitle: "new drinks, first. once a month.",
+      emailLabel: "your email",
+      placeholder: "your email",
+      submit: "sign up",
+      sending: "sending…",
+      success: "you're on the list. see you soon.",
+      error: "that didn't work, try again",
+      invalid: "that email doesn't look right",
+      notConfigured: "sign-ups open soon",
+    },
+    /** "{year}" becomes the current year */
+    copyright: "© {year} stay. coffee place",
+    credit: { before: "developed by", name: "aevik", url: "#" }, // [ AEVIK URL ] — placeholder, replace with the real link
+    signoff: "see you for another cup.",
   },
 
   /** Small words used inside components */

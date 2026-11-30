@@ -6,7 +6,7 @@ import { Reveal } from "@/components/motion/Reveal"
 
 export function WhyStay() {
   return (
-    <section aria-label={whyStay.label} className="bg-roast py-24 text-cream sm:py-32" data-anim="why-stay">
+    <section id="story" aria-label={whyStay.label} className="bg-roast py-24 text-cream sm:py-32" data-anim="why-stay">
       <Container className="max-w-[1000px] text-center">
         <Reveal>
           <CupIcon className="mx-auto size-12 text-oat" />
