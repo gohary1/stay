@@ -4,8 +4,8 @@
  * scroll down, un-draws as you scroll back up, and its windows and door glow once it's finished.
  * The same engine also runs the giant seam word and the two text reveals around it.
  *
- * Dev: tune live with /?tune=line (components/home/dev/house-drawing-tune.tsx). Its "copy values"
- * button gives back JSON with exactly this shape, so it can be pasted straight in here.
+ * Dev: tune live with /?tune=line (components/home/dev/house-drawing-tune.tsx); it edits the set for the
+ * screen you're on. Its "copy values" button gives back that set as JSON, in exactly this shape.
  * The drawing itself lives in house-drawing-engine.ts.
  */
 
@@ -66,35 +66,75 @@ export type HouseTuning = {
   swap: boolean
 }
 
-export const houseDefaults: HouseTuning = {
-  houseScale: 0.24,
+/**
+ * Three sets of values, one per kind of screen (same split as the hero, hero-tuning.ts):
+ * phone under 768px, laptop from 768px (tablets use it too), desktop from 2000px
+ * (the hero's halfway point between its 1440px laptop and 2560px big-screen sets).
+ */
+export type HouseSetName = "phone" | "laptop" | "desktop"
+export const HOUSE_SETS: { name: HouseSetName; label: string }[] = [
+  { name: "phone", label: "phone (under 768px)" },
+  { name: "laptop", label: "laptop (768–1999px)" },
+  { name: "desktop", label: "desktop (2000px and up)" },
+]
+export const houseSetAt = (width: number): HouseSetName => (width < 768 ? "phone" : width < 2000 ? "laptop" : "desktop")
+
+// the giant word, the text reveals and the switches: the same on every screen unless noted
+const shared = {
   houseMax: 760,
-  houseX: 0.75,
-  hang: 0.35,
-  houseThick: 0.95,
   houseOpacity: 1,
   glow: true,
-
-  houseStart: 0.9,
-  houseEnd: 0.5,
+  houseEnd: 0.52,
   follow: 22,
-
-  wordSize: 0.26,
   wordMax: 300,
-  wordSpacing: -4,
-  wordStrength: 0.06,
-  wordShift: 200,
-  wordStart: 0.99,
+  wordStart: 1.1,
   wordEnd: 0.45,
   wordBlur: 18,
-
-  fillStart: 0.8,
-  fillEnd: 0.45,
-  dim: 0.11,
-  letterStart: 0.57,
+  fillStart: 1,
+  fillEnd: 0.32,
+  dim: 0.14,
+  letterStart: 0.62,
   letterEnd: 0.51,
-
   swap: true,
+}
+
+export const houseSets: Record<HouseSetName, HouseTuning> = {
+  phone: {
+    ...shared,
+    houseScale: 0.43,
+    houseX: 0.77,
+    hang: 0.35,
+    houseThick: 0.8,
+    houseStart: 1.01,
+    wordSize: 0.26,
+    wordSpacing: 2,
+    wordStrength: 0.13,
+    wordShift: 192,
+  },
+  laptop: {
+    ...shared,
+    houseScale: 0.23,
+    houseX: 0.81,
+    hang: 0.4,
+    houseThick: 0.8,
+    houseStart: 1.01,
+    wordSize: 0.24,
+    wordSpacing: 20,
+    wordStrength: 0.07,
+    wordShift: 228,
+  },
+  desktop: {
+    ...shared,
+    houseScale: 0.19,
+    houseX: 0.81,
+    hang: 0.15,
+    houseThick: 0.85,
+    houseStart: 0.73,
+    wordSize: 0.26,
+    wordSpacing: 20,
+    wordStrength: 0.07,
+    wordShift: 228,
+  },
 }
 
 // ---------------------------------------------------------------- geometry helpers

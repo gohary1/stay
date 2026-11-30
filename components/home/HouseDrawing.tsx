@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react"
 import { whyStay } from "@/content/home"
 import { createHouseDrawing } from "./house-drawing-engine"
-import { houseDefaults } from "./house-drawing"
+import { houseSets } from "./house-drawing"
 
 // DEV ONLY: the "house drawing" group for the shared tuning panel (/?tune=line).
 // In a production build this is `null` and the import is dropped, so none of it ships.
@@ -32,7 +32,7 @@ export function HouseDrawing({ children }: { children: ReactNode }) {
 
     const engine = createHouseDrawing(
       { root: el, svg: art, band, story: q("story"), heading: q("heading"), word: whyStay.seamWord },
-      houseDefaults,
+      houseSets,
     )
 
     // dev + ?tune: the panel group

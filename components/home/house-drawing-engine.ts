@@ -15,7 +15,7 @@
  */
 
 import house from "@/lib/house-strokes.json"
-import { penOrder, poly, type HouseTuning, type Pt } from "./house-drawing"
+import { houseSetAt, penOrder, poly, type HouseSetName, type HouseTuning, type Pt } from "./house-drawing"
 
 const NS = "http://www.w3.org/2000/svg"
 /** the traced house: strokes in the logo's own pixel coordinates, the house's box [x, y, w, h], line thickness */
@@ -65,11 +65,16 @@ function boxIn(el: HTMLElement, root: HTMLElement): Box {
   return { x, y, w: el.offsetWidth, h: el.offsetHeight }
 }
 
-type Path = { el: SVGPathElement; len: number; last: number }
+/** last: the dash offset written last; on: whether the pen has reached this stroke yet */
+type Path = { el: SVGPathElement; len: number; last: number; on: boolean }
 
-export function createHouseDrawing(els: HouseEls, initial: HouseTuning) {
+export type HouseSets = Record<HouseSetName, HouseTuning>
+
+export function createHouseDrawing(els: HouseEls, initial: HouseSets) {
   const { root, svg, band, story, heading } = els
-  let T = initial
+  let sets = initial
+  // the set for this screen (phone / laptop / desktop), picked again on every build
+  let T = sets[houseSetAt(window.innerWidth)]
   const mq = matchMedia("(prefers-reduced-motion: reduce)")
   // next/font/local gives Sour Gummy a generated family name; read it from the CSS variable it sets
   const family = getComputedStyle(document.documentElement).getPropertyValue("--font-sour-gummy").trim() || '"Sour Gummy"'
@@ -112,6 +117,7 @@ export function createHouseDrawing(els: HouseEls, initial: HouseTuning) {
 
   function build() {
     if (destroyed || !fontsReady) return
+    T = sets[houseSetAt(window.innerWidth)]
     svg.replaceChildren()
     finals = []
     wordG = null
@@ -201,7 +207,9 @@ export function createHouseDrawing(els: HouseEls, initial: HouseTuning) {
       const len = el.getTotalLength()
       el.style.strokeDasharray = `${len} ${len + 2}`
       el.style.strokeDashoffset = String(len)
-      return { el, len, last: len }
+      // hidden until the pen reaches it: an undrawn stroke would still show its round line end as a dot
+      el.style.opacity = "0"
+      return { el, len, last: len, on: false }
     })
     total = paths.reduce((a, p) => a + p.len, 0) || 1
 
@@ -236,7 +244,13 @@ export function createHouseDrawing(els: HouseEls, initial: HouseTuning) {
     for (const p of paths) {
       const d = clamp01(left / p.len)
       left -= p.len
-      const off = Math.round(p.len * (1 - d) * 10) / 10
+      // not reached: exactly the full length (a rounded offset leaves a sliver whose round ends show as a dot)
+      const on = d > 0
+      const off = on ? Math.round(p.len * (1 - d) * 10) / 10 : p.len
+      if (on !== p.on) {
+        p.el.style.opacity = on ? "" : "0"
+        p.on = on
+      }
       if (off !== p.last) {
         p.el.style.strokeDashoffset = String(off)
         p.last = off
@@ -372,9 +386,9 @@ export function createHouseDrawing(els: HouseEls, initial: HouseTuning) {
 
   let bt = 0
   return {
-    /** new tuning (dev panel): rebuild shortly */
-    set(t: HouseTuning) {
-      T = t
+    /** new tuning (dev panel): all three sets; rebuild shortly */
+    set(s: HouseSets) {
+      sets = s
       lastWords = lastLetters = -1
       clearTimeout(bt)
       bt = window.setTimeout(build, 30)

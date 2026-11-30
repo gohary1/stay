@@ -694,10 +694,23 @@
   }
 
   /* signatures: room at the top for the part of the house that hangs into it. The engine sets the exact
-     value; this fallback is the same formula with the default numbers (house 24vw wide, max 760px,
-     0.851 as tall as wide, 35% of it hanging), so nothing jumps when it arrives. */
+     value; this fallback is the same formula with each screen's numbers (house-drawing.ts → houseSets:
+     width × 0.851 tall × the share that hangs), so nothing jumps when it arrives. */
   .house-next {
-    padding-top: var(--house-nextpad, calc(min(24vw, 760px) * 0.2979 + 10vh));
+    /* phone: 43vw wide, 35% hanging */
+    padding-top: var(--house-nextpad, calc(min(43vw, 760px) * 0.2979 + 10vh));
+  }
+  @media (min-width: 768px) {
+    .house-next {
+      /* laptop: 23vw wide, 40% hanging */
+      padding-top: var(--house-nextpad, calc(min(23vw, 760px) * 0.3404 + 10vh));
+    }
+  }
+  @media (min-width: 2000px) {
+    .house-next {
+      /* desktop: 19vw wide, 15% hanging */
+      padding-top: var(--house-nextpad, calc(min(19vw, 760px) * 0.1277 + 10vh));
+    }
   }
 
   /* the "why stay" sentence: word by word (the engine sets each word's opacity) */

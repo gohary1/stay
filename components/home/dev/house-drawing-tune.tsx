@@ -3,17 +3,22 @@
 /**
  * DEV ONLY — the "house drawing" group in the shared tuning panel (/?tune=line).
  * HouseDrawing.tsx loads this file only inside a NODE_ENV === "development" check when the URL has ?tune,
- * so none of it ships. Values → components/home/house-drawing.ts (houseDefaults). Changes show live.
+ * so none of it ships. Values → components/home/house-drawing.ts (houseSets). Changes show live.
+ * It edits the set for the screen you're on (phone / laptop / desktop, shown at the top): resize the
+ * window to tune another one. "copy values" copies that one set; "reset" resets only that set.
  */
 
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { registerTuneGroup, tuneGroupWanted } from "@/components/dev/tune/registry"
 import { CheckRow, GroupButtons, SliderRow, SubHeading, mergeKnown, pillButton, useStoredValues } from "@/components/dev/tune/controls"
-import type { HouseEngine } from "../house-drawing-engine"
-import { houseDefaults, type HouseTuning } from "../house-drawing"
+import type { HouseEngine, HouseSets } from "../house-drawing-engine"
+import { HOUSE_SETS, houseSetAt, houseSets, type HouseTuning } from "../house-drawing"
 
-const STORAGE_KEY = "stay:house-tuning"
-const load = (saved: unknown) => mergeKnown(houseDefaults, saved)
+const STORAGE_KEY = "stay:house-tuning-sets"
+const load = (saved: unknown): HouseSets => {
+  const o = (saved && typeof saved === "object" ? saved : {}) as Record<string, unknown>
+  return { phone: mergeKnown(houseSets.phone, o.phone), laptop: mergeKnown(houseSets.laptop, o.laptop), desktop: mergeKnown(houseSets.desktop, o.desktop) }
+}
 
 export function registerHouseTuning(engine: HouseEngine): () => void {
   if (!tuneGroupWanted("line")) return () => {}
@@ -78,14 +83,27 @@ const switches: [BoolKey, string][] = [
 ]
 
 function HouseGroup({ engine }: { engine: HouseEngine }) {
-  const [values, setValues, reset] = useStoredValues(STORAGE_KEY, houseDefaults, load)
+  const [all, setAll] = useStoredValues(STORAGE_KEY, houseSets, load)
+  // the set for the screen you're on follows the window width
+  const [cur, setCur] = useState(() => houseSetAt(window.innerWidth))
+  useEffect(() => {
+    const onResize = () => setCur(houseSetAt(window.innerWidth))
+    window.addEventListener("resize", onResize)
+    return () => window.removeEventListener("resize", onResize)
+  }, [])
+  const values = all[cur]
+  const setValues = (fn: (t: HouseTuning) => HouseTuning) => setAll((a) => ({ ...a, [cur]: fn(a[cur]) }))
+  const reset = () => setAll((a) => ({ ...a, [cur]: houseSets[cur] }))
 
   useEffect(() => {
-    engine.set(values)
-  }, [engine, values])
+    engine.set(all)
+  }, [engine, all])
 
   return (
     <div>
+      <p className="mb-2 rounded-lg bg-roast px-3 py-2 text-[12px] text-cream">
+        editing: <b>{HOUSE_SETS.find((x) => x.name === cur)?.label}</b> · resize the window for the others
+      </p>
       {sections.map(([title, rows]) => (
         <div key={title}>
           <SubHeading>{title}</SubHeading>
