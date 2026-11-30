@@ -5,6 +5,10 @@ import { whyStay } from "@/content/home"
 import { createFullStopLine } from "./full-stop-engine"
 import { fullStopDefaults } from "./full-stop-line"
 
+// DEV ONLY: the "full stop line" group for the shared tuning panel (/?tune=line) + the path editor.
+// In a production build this is `null` and the import is dropped, so none of it ships.
+const loadTune = process.env.NODE_ENV === "development" ? () => import("./dev/full-stop-line-tune") : null
+
 /**
  * "the full stop finds its home": wraps the hero, the "why stay" band and the signatures section.
  * The period of the hero headline hops twice on load, then becomes a pen on the first scroll: it draws a
@@ -56,7 +60,25 @@ export function FullStopLine({ children }: { children: ReactNode }) {
       mo.observe(html, { attributes: true, attributeFilter: ["class"] })
     }
 
+    // dev + ?tune: the panel group and the path editor
+    let off: (() => void) | undefined
+    let gone = false
+    if (loadTune && new URLSearchParams(window.location.search).has("tune")) {
+      loadTune().then((m) => {
+        if (gone) return
+        off = m.registerFullStopTuning(engine, {
+          setHop,
+          replay: () => {
+            engine.replay()
+            hop()
+          },
+        })
+      })
+    }
+
     return () => {
+      gone = true
+      off?.()
       mo?.disconnect()
       stop.classList.remove("is-hopping")
       engine.destroy()

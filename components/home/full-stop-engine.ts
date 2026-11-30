@@ -449,6 +449,8 @@ export function createFullStopLine(els: FullStopEls, initial: FullStopTuning) {
 
   let bt = 0
   return {
+    /** the wrapper around the three sections (the dev path editor puts its handles in it) */
+    root,
     /** new tuning (dev panel): rebuild shortly */
     set(t: FullStopTuning) {
       T = t
