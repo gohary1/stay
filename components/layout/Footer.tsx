@@ -3,6 +3,7 @@ import { site } from "@/content/site"
 import { Container } from "@/components/ui/Container"
 import { HouseMark, Wordmark } from "@/components/ui/BrandMarks"
 import { InstagramIcon, MapsIcon, TikTokIcon, WhatsAppIcon } from "@/components/icons/SocialIcons"
+import { FooterEntrance } from "@/components/layout/FooterEntrance"
 import { SubscribeForm } from "@/components/layout/SubscribeForm"
 
 const { footer } = site
@@ -88,10 +89,10 @@ export function Footer() {
         <div className="flex flex-col items-center gap-12 text-center md:grid md:grid-cols-3 md:items-start md:gap-8 md:text-left">
           {/* 1. brand */}
           <div className="flex flex-col items-center md:items-start">
-            <div className="flex flex-col items-center md:items-start">
+            <FooterEntrance className="flex flex-col items-center md:items-start">
               <HouseMark className="h-auto w-16" />
               <Wordmark title={site.name} className="mt-3 h-auto w-[120px]" />
-            </div>
+            </FooterEntrance>
             <p className="mt-3 font-sans text-[10px] uppercase leading-none tracking-[0.3em] text-caramel">
               {footer.kicker}
             </p>
