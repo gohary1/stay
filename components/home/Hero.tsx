@@ -15,15 +15,19 @@ import { heroTuningCss, heroTuningDefaults } from "./hero-tuning"
 export function Hero() {
   // "stay a little longer." → "stay a" / "little" / "longer." (the first two share a line from 768px up)
   const words = hero.title.split(" ")
-  const lines = [words.slice(0, 2).join(" "), words.slice(2, -1).join(" "), words.at(-1)]
+  const lines = [words.slice(0, 2).join(" "), words.slice(2, -1).join(" "), words.at(-1) ?? ""]
+  // the closing period gets its own span: it's the pen of the scroll-drawn line (FullStopLine.tsx).
+  // It stays in the real text, so the headline still reads "stay a little longer." everywhere.
+  const last = lines[2].endsWith(".") ? lines[2].slice(0, -1) : lines[2]
 
   return (
-    <section aria-labelledby="hero-title" data-anim="hero" className="hero relative isolate flex items-center overflow-hidden">
+    <section aria-labelledby="hero-title" data-anim="hero" data-fsl="hero" className="hero relative flex items-center overflow-hidden">
       {/* layout numbers per screen size from hero-tuning.ts (cup size/offset, headline size/spacing, floaters) */}
       <style dangerouslySetInnerHTML={{ __html: heroTuningCss(heroTuningDefaults) }} />
       <HeroFloaters />
 
-      <div className="relative mx-auto flex w-full flex-col items-center px-5 pb-14 pt-24 text-center sm:px-8 md:pb-16 md:pt-6">
+      {/* z-[2]: above the scroll-drawn line (z-1), which sits above the floaters */}
+      <div className="relative z-[2] mx-auto flex w-full flex-col items-center px-5 pb-14 pt-24 text-center sm:px-8 md:pb-16 md:pt-6">
         <Label className="hero-fade text-roast/70">{hero.label}</Label>
 
         <div className="hero-stage">
@@ -35,7 +39,14 @@ export function Hero() {
               <span>{lines[1]}</span>
             </span>{" "}
             <span className="hero-line hero-line--c">
-              <span>{lines[2]}</span>
+              <span>
+                {last}
+                {lines[2].endsWith(".") && (
+                  <span className="full-stop" data-fsl="stop">
+                    .
+                  </span>
+                )}
+              </span>
             </span>
           </h1>
 

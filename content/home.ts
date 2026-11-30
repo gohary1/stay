@@ -29,6 +29,8 @@ export const whyStay = {
   statement:
     "a little moment to slow down, enjoy something lovely, and find comfort in the simple things.",
   signoff: "— that's the whole idea.",
+  /** the giant, faint word drawn at the top of this band (part of the scroll-drawn line, components/home/FullStopLine.tsx) */
+  seamWord: "To stay",
 }
 
 export const signatures = {
