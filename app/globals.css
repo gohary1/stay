@@ -659,6 +659,12 @@
   .donut-o img {
     animation: donut-spin 14s linear infinite;
   }
+  /* phones: at the smaller title size the pastry reads a hair low next to the letters, so lift it 1.5px */
+  @media (width < 768px) {
+    .donut-o img {
+      margin-top: -1.5px;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .donut-o img {
       animation: none;
@@ -1446,8 +1452,8 @@ html.lenis body {
     animation-duration: var(--reviews-b, 65s);
     animation-direction: reverse;
   }
-  /* pause to read (hover or keyboard), and while the band is off screen */
-  .reviews:hover .reviews__track,
+  /* pause for keyboard users, and while the band is off screen. No hover pause: the mouse sits over the
+     band while you scroll past it, which kept it frozen until you'd scrolled all the way through. */
   .reviews:focus-within .reviews__track,
   .reviews__rows[data-offscreen] .reviews__track {
     animation-play-state: paused;
