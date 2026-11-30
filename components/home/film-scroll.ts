@@ -77,6 +77,7 @@ const docTop = (el: Element) => el.getBoundingClientRect().top + window.scrollY
  * Catches clicks on same-page #links before Next.js and Lenis do (capture phase).
  * - Crossing the film's pinned part → curtain jump.
  * - "#corner" always lands at the very start of the film (intro showing).
+ * - A plain link to this same page (the stay. logo) goes back up to the hero (curtain if it crosses the film).
  * - Everything else is left alone (Lenis glides as before).
  * The URL hash is updated, so the back button works.
  */
@@ -90,24 +91,26 @@ export function installFilmLinks(
     const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null
     if (!a || a.target === "_blank") return
     const url = new URL(a.href, window.location.href)
-    if (url.origin !== window.location.origin || url.pathname !== window.location.pathname || !url.hash) return
-    const id = decodeURIComponent(url.hash.slice(1))
-    const el = document.getElementById(id)
+    if (url.origin !== window.location.origin || url.pathname !== window.location.pathname) return
+    // a plain link to this same page (the stay. logo in the nav) → back up to the hero
+    const toTop = !url.hash
+    const el = toTop ? document.querySelector<HTMLElement>("[data-anim='hero']") : document.getElementById(decodeURIComponent(url.hash.slice(1)))
     if (!el) return
 
     const filmTop = docTop(film)
     const filmEnd = filmTop + pinnedLength()
-    const isCorner = el.contains(film) // #corner (the section that holds the film)
+    const isCorner = !toTop && el.contains(film) // #corner (the section that holds the film)
     const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
-    const y = Math.min(max, Math.max(0, isCorner ? filmTop : docTop(el) - NAV_OFFSET))
+    const y = toTop ? 0 : Math.min(max, Math.max(0, isCorner ? filmTop : docTop(el) - NAV_OFFSET))
     const from = window.scrollY
     const crosses = Math.max(from, y) > filmTop + 1 && Math.min(from, y) < filmEnd - 1
-    if (!crosses && !isCorner) return // not our business: Lenis glides as usual
+    if (!crosses && !isCorner && !toTop) return // not our business: Lenis glides as usual
 
     e.preventDefault()
     e.stopPropagation() // neither Next.js nor Lenis handles this one
-    if (window.location.hash === url.hash) history.replaceState(history.state, "", url.hash)
-    else history.pushState(history.state, "", url.hash)
+    const next = toTop ? url.pathname + url.search : url.hash
+    if (toTop || window.location.hash === url.hash) history.replaceState(history.state, "", next)
+    else history.pushState(history.state, "", next)
     window.dispatchEvent(new Event("stay:jump")) // closes the phone menu (Nav.tsx)
 
     if (crosses) void curtainJump(y, timing())
