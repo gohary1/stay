@@ -5,6 +5,10 @@ import { whyStay } from "@/content/home"
 import { createHouseDrawing } from "./house-drawing-engine"
 import { houseDefaults } from "./house-drawing"
 
+// DEV ONLY: the "house drawing" group for the shared tuning panel (/?tune=line).
+// In a production build this is `null` and the import is dropped, so none of it ships.
+const loadTune = process.env.NODE_ENV === "development" ? () => import("./dev/house-drawing-tune") : null
+
 /**
  * The hand-drawn stay. house: wraps the "why stay" band and the signatures section.
  * The house sits on the seam between them and draws itself as you scroll (un-draws scrolling back up);
@@ -31,7 +35,19 @@ export function HouseDrawing({ children }: { children: ReactNode }) {
       houseDefaults,
     )
 
+    // dev + ?tune: the panel group
+    let off: (() => void) | undefined
+    let gone = false
+    if (loadTune && new URLSearchParams(window.location.search).has("tune")) {
+      loadTune().then((m) => {
+        if (gone) return
+        off = m.registerHouseTuning(engine)
+      })
+    }
+
     return () => {
+      gone = true
+      off?.()
       engine.destroy()
     }
   }, [])
