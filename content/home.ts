@@ -132,8 +132,9 @@ export const ourCorner = {
 
 /**
  * "the space": the pinned photo drift between the signatures and the menu (components/home/TheSpace.tsx).
- * PHOTOS: placeholders until the client sends the originals (ask for the files, not Instagram screenshots).
- * To swap one in: put the file in /public/images/space/, set `src`, and set `width` + `height` to the
+ * PHOTOS: for now, cropped Instagram screenshots (Instagram's arrows / dots trimmed off, saved as webp,
+ * ~830px wide). When the client sends the original files, swap them in at a bigger size.
+ * To swap one: put the file in /public/images/space/, set `src`, and set `width` + `height` to the
  * photo's real pixel size (they set its shape, so nothing shifts while it loads).
  * `heightShare`: how tall it stands in the row, as a share of the screen height (the mixed sizes).
  */
@@ -144,12 +145,11 @@ export const space = {
   /** screen readers + keyboard: the row of photos */
   rowLabel: "photos of the space",
   photos: [
-    { caption: "window seats", alt: "The seats by the window", src: null, width: 1200, height: 900, heightShare: 0.46 },
-    { caption: "the lamps", alt: "The warm lamps over the tables", src: null, width: 900, height: 1200, heightShare: 0.34 },
-    { caption: "the bar", alt: "The slow bar where the coffee is poured", src: null, width: 1000, height: 1250, heightShare: 0.52 },
-    { caption: "gramophone corner", alt: "The corner with the gramophone", src: null, width: 1000, height: 1000, heightShare: 0.3 },
-    { caption: "bistro tables", alt: "Small bistro tables", src: null, width: 1500, height: 1000, heightShare: 0.44 },
-    { caption: "the pastry counter", alt: "The pastry counter", src: null, width: 1000, height: 1250, heightShare: 0.38 },
+    { caption: "the bench", alt: "Cushioned bench seats under the plants, with coffee and pastries on a round white table", src: "/images/space/window-seats.webp", width: 829, height: 1168, heightShare: 0.5 },
+    { caption: "the bar", alt: "The bar at night, with a framed print of coffee cups and the warm counter light", src: "/images/space/the-bar.webp", width: 830, height: 1174, heightShare: 0.38 },
+    { caption: "under the pergola", alt: "Wooden beams, hanging lamps and plants over the mirror wall", src: "/images/space/pergola.webp", width: 834, height: 1165, heightShare: 0.54 },
+    { caption: "gramophone corner", alt: "The gramophone corner, with candles and a book on a wooden shelf", src: "/images/space/gramophone-corner.webp", width: 833, height: 1175, heightShare: 0.4 },
+    { caption: "on the table", alt: "A matcha latte, a latte, a berry danish and a cream pastry on a wooden table", src: "/images/space/on-the-table.webp", width: 832, height: 1164, heightShare: 0.48 },
   ] as { caption: string; alt: string; src: string | null; width: number; height: number; heightShare: number }[],
 }
 
