@@ -3,6 +3,7 @@ import { site } from "@/content/site"
 import { Container } from "@/components/ui/Container"
 import { HouseMark, Wordmark } from "@/components/ui/BrandMarks"
 import { InstagramIcon, MapsIcon, TikTokIcon, WhatsAppIcon } from "@/components/icons/SocialIcons"
+import { SubscribeForm } from "@/components/layout/SubscribeForm"
 
 const { footer } = site
 
@@ -103,6 +104,7 @@ export function Footer() {
 
           {/* 3. sign-up + socials */}
           <div className="flex w-full max-w-[320px] flex-col items-center gap-6 md:items-stretch md:justify-self-end">
+            <SubscribeForm />
             <SocialRow />
           </div>
         </div>
