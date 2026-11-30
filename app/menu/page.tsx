@@ -26,7 +26,7 @@ export default function MenuPage() {
         ))}
         <MenuClosing />
       </main>
-      <Footer size="short" />
+      <Footer />
     </>
   )
 }
