@@ -6,23 +6,23 @@ import { CupIcon } from "@/components/icons/Icons"
 import { Reveal } from "@/components/motion/Reveal"
 
 /**
- * The dark "why stay" band. The scroll-drawn line (FullStopLine.tsx) passes through it in cream ink,
- * with the giant seam word at its top. The statement fills in word by word as it scrolls up
+ * The dark "why stay" band. The hand-drawn house (HouseDrawing.tsx) sits on its bottom edge, in cream
+ * ink where it overlaps, with the giant seam word at its top. The statement fills in word by word as it scrolls up
  * (each word is a plain inline span, so it reads as one normal sentence).
  */
 export function WhyStay() {
   const words = whyStay.statement.split(" ")
   return (
-    <section aria-label={whyStay.label} className="bg-roast py-24 text-cream sm:py-32" data-anim="why-stay" data-fsl="band">
-      {/* z-[2]: above the scroll-drawn line (z-1) */}
+    <section aria-label={whyStay.label} className="bg-roast py-24 text-cream sm:py-32" data-anim="why-stay" data-house="band">
+      {/* z-[2]: above the drawing (z-1) */}
       <Container className="relative z-[2] max-w-[1000px] text-center">
         <Reveal>
           <CupIcon className="mx-auto size-12 text-oat" />
           <Label className="mt-5 text-oat">{whyStay.label}</Label>
-          <p className="mt-6 font-display text-statement font-medium text-cream" data-fsl="story">
+          <p className="mt-6 font-display text-statement font-medium text-cream" data-house="story">
             {words.map((w, i) => (
               <Fragment key={i}>
-                <span className="fsl-w" data-fsl-w="">
+                <span className="house-w" data-house-w="">
                   {w}
                 </span>
                 {i < words.length - 1 && " "}

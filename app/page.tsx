@@ -4,7 +4,7 @@ import { Footer } from "@/components/layout/Footer"
 import { Hero } from "@/components/home/Hero"
 import { WhyStay } from "@/components/home/WhyStay"
 import { Signatures } from "@/components/home/Signatures"
-import { FullStopLine } from "@/components/home/FullStopLine"
+import { HouseDrawing } from "@/components/home/HouseDrawing"
 import { TheSpace } from "@/components/home/TheSpace"
 import { MenuPreview } from "@/components/home/MenuPreview"
 import { MakeItYours } from "@/components/home/MakeItYours"
@@ -21,12 +21,12 @@ export default function Home() {
       />
       <Nav autoHide />
       <main>
-        {/* the hero's period draws a line down to the stay. house (components/home/FullStopLine.tsx) */}
-        <FullStopLine>
-          <Hero />
+        <Hero />
+        {/* the hand-drawn stay. house on the seam between these two (components/home/HouseDrawing.tsx) */}
+        <HouseDrawing>
           <WhyStay />
           <Signatures />
-        </FullStopLine>
+        </HouseDrawing>
         <TheSpace />
         <MenuPreview />
         <MakeItYours />

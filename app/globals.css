@@ -672,18 +672,18 @@
 }
 
 /* ------------------------------------------------------------------
-   "the full stop finds its home" (components/home/FullStopLine.tsx + full-stop-engine.ts)
-   The drawing (z-1) sits behind all text (z-2) and the cup, never catches clicks.
+   The hand-drawn stay. house (components/home/HouseDrawing.tsx + house-drawing-engine.ts)
+   The drawing (z-1) sits behind all text (z-2), never catches clicks.
    overflow: clip (not hidden), so it can never break sticky / pinned things.
-   Only transform + opacity are animated; reduced motion: no hops, everything shown.
+   Only transform + opacity are animated; reduced motion: everything shown.
 ------------------------------------------------------------------- */
 @layer components {
-  .fsl {
+  .house-wrap {
     position: relative;
     isolation: isolate;
     overflow: clip;
   }
-  .fsl-art {
+  .house-art {
     position: absolute;
     inset: 0;
     z-index: 1;
@@ -693,73 +693,43 @@
     pointer-events: none;
   }
 
-  /* the headline's period: two small squash-and-stretch hops on load */
-  .full-stop {
-    display: inline-block;
-    transform-origin: 50% 100%;
-  }
-  .full-stop.is-hopping {
-    animation: fsl-hop var(--fsl-hop-ms, 900ms) cubic-bezier(0.45, 0, 0.4, 1) var(--fsl-hop-delay, 700ms) 2;
-  }
-
   /* signatures: room at the top for the part of the house that hangs into it. The engine sets the exact
      value; this fallback is the same formula with the default numbers (house 24vw wide, max 760px,
      0.851 as tall as wide, 35% of it hanging), so nothing jumps when it arrives. */
-  .fsl-next {
-    padding-top: var(--fsl-nextpad, calc(min(24vw, 760px) * 0.2979 + 10vh));
+  .house-next {
+    padding-top: var(--house-nextpad, calc(min(24vw, 760px) * 0.2979 + 10vh));
   }
 
   /* the "why stay" sentence: word by word (the engine sets each word's opacity) */
-  .fsl-w {
+  .house-w {
     transition: opacity 0.25s;
   }
 
   /* the signatures title: letter by letter (only hidden once the engine runs, so it never stays invisible) */
-  .fsl-l {
+  .house-l {
     display: inline-block;
   }
-  .fsl-ready .fsl-l {
+  .house-ready .house-l {
     opacity: 0;
     transform: translateY(0.45em) rotate(6deg);
     transition:
       opacity 0.35s,
       transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
-  .fsl-ready .fsl-l.is-on {
+  .house-ready .house-l.is-on {
     opacity: 1;
     transform: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .full-stop.is-hopping {
-      animation: none;
-    }
-    .fsl-w {
+    .house-w {
       opacity: 1 !important;
     }
-    .fsl-ready .fsl-l {
+    .house-ready .house-l {
       opacity: 1;
       transform: none;
       transition: none;
     }
-  }
-}
-@keyframes fsl-hop {
-  0%,
-  100% {
-    transform: none;
-  }
-  20% {
-    transform: scale(1.15, 0.85);
-  }
-  45% {
-    transform: translateY(-38%) scale(0.9, 1.12);
-  }
-  70% {
-    transform: scale(1.12, 0.88);
-  }
-  85% {
-    transform: none;
   }
 }
 
@@ -1463,8 +1433,8 @@ html.lenis body {
     animation-duration: var(--reviews-b, 65s);
     animation-direction: reverse;
   }
-  /* pause for keyboard users, and while the band is off screen. No hover pause: the mouse sits over the
-     band while you scroll past it, which kept it frozen until you'd scrolled all the way through. */
+  /* pause to read (hover or keyboard), and while the band is off screen */
+  .reviews:hover .reviews__track,
   .reviews:focus-within .reviews__track,
   .reviews__rows[data-offscreen] .reviews__track {
     animation-play-state: paused;

@@ -26,8 +26,8 @@ const DONUT_STYLE = {
 } as const
 
 /**
- * The title, built letter by letter as it scrolls in (driven by FullStopLine.tsx: each letter is a
- * [data-fsl-l] span, words never break inside). The first "o" of `donut.word` is shown as a spinning
+ * The title, built letter by letter as it scrolls in (driven by HouseDrawing.tsx: each letter is a
+ * [data-house-l] span, words never break inside). The first "o" of `donut.word` is shown as a spinning
  * pastry; the real "o" stays in place (just made invisible), so the pastry takes exactly the letter's place
  * (see .donut-o in globals.css). Screen readers and search get the plain title from the sr-only copy.
  */
@@ -52,13 +52,13 @@ function LetterTitle() {
                 {Array.from(w).map((c, ci) =>
                   from + ci === o ? (
                     // sized in em right here (not only in CSS), so it's always letter-sized, never photo-sized
-                    <span key={ci} className="fsl-l donut-o" data-fsl-l="" style={{ position: "relative", color: "transparent" }}>
+                    <span key={ci} className="house-l donut-o" data-house-l="" style={{ position: "relative", color: "transparent" }}>
                       o
                       {/* eslint-disable-next-line @next/next/no-img-element -- tiny decorative 15KB webp, no optimisation needed */}
                       <img src={donut.src} alt="" width={192} height={192} decoding="async" style={DONUT_STYLE} />
                     </span>
                   ) : (
-                    <span key={ci} className="fsl-l" data-fsl-l="">
+                    <span key={ci} className="house-l" data-house-l="">
                       {c}
                     </span>
                   ),
@@ -75,15 +75,15 @@ function LetterTitle() {
 
 export function Signatures() {
   return (
-    <section aria-labelledby="signatures-title" className="fsl-next pb-20 sm:pb-28" data-anim="signatures" data-fsl="next">
-      {/* top padding (.fsl-next) leaves room for the part of the drawn house that hangs into this section;
-          z-[2]: above the scroll-drawn line (z-1) */}
+    <section aria-labelledby="signatures-title" className="house-next pb-20 sm:pb-28" data-anim="signatures" data-house="next">
+      {/* top padding (.house-next) leaves room for the part of the drawn house that hangs into this section;
+          z-[2]: above the drawing (z-1) */}
       <Container className="relative z-[2]">
         <Reveal className="grid gap-6 md:grid-cols-[1.4fr_1fr] md:items-end">
           <div>
             <Label className="text-roast">{signatures.label}</Label>
             <Heading className="mt-4 text-roast">
-              <span data-fsl="heading">
+              <span data-house="heading">
                 <LetterTitle />
               </span>
             </Heading>
