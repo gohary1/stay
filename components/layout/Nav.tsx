@@ -22,6 +22,8 @@ export function Nav({
   const [open, setOpen] = useState(false)
   const [atTop, setAtTop] = useState(true)
   const [goingDown, setGoingDown] = useState(false)
+  /** a section marked data-nav-hide (the v60 film) is under the nav: stay hidden, even on scroll up */
+  const [overHidden, setOverHidden] = useState(false)
   const panelId = useId()
   const dark = tone === "dark"
 
@@ -34,6 +36,16 @@ export function Nav({
       frame = 0
       const y = window.scrollY
       setAtTop(y < 8)
+      // the nav's bottom edge: its height (80px phones, 92px from 640px, rounded up), plus the
+      // announcement bar's part still on screen above it (0 once scrolled past or closed)
+      const barBottom = document.querySelector(".bar")?.getBoundingClientRect().bottom ?? 0
+      const navH = 96 + Math.max(0, barBottom)
+      const over = [...document.querySelectorAll("[data-nav-hide]")].some((el) => {
+        const r = el.getBoundingClientRect()
+        return r.top < navH && r.bottom > 0
+      })
+      setOverHidden(over)
+      if (over) setOpen(false)
       if (Math.abs(y - lastY) < 6) return // ignore jitter
       setGoingDown(y > lastY)
       lastY = y
@@ -50,8 +62,15 @@ export function Nav({
     }
   }, [autoHide])
 
-  const hidden = autoHide && !atTop && goingDown && !open
+  const hidden = autoHide && (overHidden || (!atTop && goingDown && !open))
   const solid = autoHide && !atTop
+
+  // a #link that jumps past the v60 film is handled before this menu sees the click (film-scroll.ts)
+  useEffect(() => {
+    const close = () => setOpen(false)
+    window.addEventListener("stay:jump", close)
+    return () => window.removeEventListener("stay:jump", close)
+  }, [])
 
   useEffect(() => {
     if (!open) return
@@ -83,7 +102,7 @@ export function Nav({
       data-anim="nav"
       inert={hidden || undefined}
     >
-      <nav aria-label="Main" className="mx-auto flex w-full max-w-[1200px] items-center justify-between gap-4 px-5 py-4 sm:px-8 sm:py-6">
+      <nav aria-label="Main" className="flex w-full items-center justify-between gap-4 px-5 py-4 sm:px-8 sm:py-6 lg:px-10">
         <Link href="/" aria-label={site.nav.homeLabel} className="inline-flex min-h-11 items-center">
           <Logo className="h-9 sm:h-10" />
         </Link>

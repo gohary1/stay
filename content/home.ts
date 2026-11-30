@@ -34,6 +34,8 @@ export const whyStay = {
 export const signatures = {
   label: "OUR SIGNATURES",
   title: "the ones people come back for.",
+  /** the "o" of this word in the title is drawn as a slowly spinning pastry (the letter stays in the text) */
+  donut: { word: "for", src: "/images/signature-donut.webp" },
   side: "Made only here. Start with one — you'll be back for the rest.",
   /** Menu item ids, in display order. `description` overrides the menu text on the homepage only. */
   items: [
@@ -89,7 +91,6 @@ export const ourCorner = {
   label: "OUR CORNER · POUR-OVER",
   title: "good things drip slow.",
   subline: "a perfect v60, poured by hand, every single cup.",
-  side: "A slow bar, a few good seats by the window, and nowhere you need to be. Watch your coffee get poured, then take all the time you want with it.",
   /** the 3D chapter film (components/home/V60Film.tsx) */
   pour: {
     src: "/models/stay_pour_animated_v6.glb",
@@ -97,7 +98,11 @@ export const ourCorner = {
     loading: "brewing…",
     error: "the pour couldn't load.",
     scrollHint: "scroll",
+    /** bottom-right of the pinned film: jumps past it, to the visit section */
+    skip: "skip ↓",
   },
+  /** id of the section right after the film (the "skip ↓" target) */
+  skipToId: "visit",
   /**
    * The four v60 steps = the film's four chapters (also the giant words behind the model).
    * TODO: confirm with client before launch
@@ -108,8 +113,11 @@ export const ourCorner = {
     { title: "pour", line: "slow circles, by hand" },
     { title: "wait", line: "three minutes, never rushed" },
   ],
-  /** the two arch photos under the stage (left + right of the paragraph) */
-  images: [
+  /**
+   * NOT SHOWN RIGHT NOW: the two arch photos that sat under the film (removed when "the space"
+   * section arrived; their paragraph is now space.intro). Kept so the texts + paths aren't lost.
+   */
+  archivedImages: [
     { src: "/images/corner-space.jpg", alt: "Inside stay.", placeholder: "[ the space ]", shape: "arch-top" },
     {
       src: "/images/corner-window-seat.jpg",
@@ -118,6 +126,29 @@ export const ourCorner = {
       shape: "arch-bottom",
     },
   ] as { src: string; alt: string; placeholder: string; shape: "arch-top" | "arch-bottom" }[],
+}
+
+/**
+ * "the space": the pinned photo drift between the signatures and the menu (components/home/TheSpace.tsx).
+ * PHOTOS: placeholders until the client sends the originals (ask for the files, not Instagram screenshots).
+ * To swap one in: put the file in /public/images/space/, set `src`, and set `width` + `height` to the
+ * photo's real pixel size (they set its shape, so nothing shifts while it loads).
+ * `heightShare`: how tall it stands in the row, as a share of the screen height (the mixed sizes).
+ */
+export const space = {
+  title: "come in, look around.",
+  intro:
+    "A slow bar, a few good seats by the window, and nowhere you need to be. Watch your coffee get poured, then take all the time you want with it.",
+  /** screen readers + keyboard: the row of photos */
+  rowLabel: "photos of the space",
+  photos: [
+    { caption: "window seats", alt: "The seats by the window", src: null, width: 1200, height: 900, heightShare: 0.46 },
+    { caption: "the lamps", alt: "The warm lamps over the tables", src: null, width: 900, height: 1200, heightShare: 0.34 },
+    { caption: "the bar", alt: "The slow bar where the coffee is poured", src: null, width: 1000, height: 1250, heightShare: 0.52 },
+    { caption: "gramophone corner", alt: "The corner with the gramophone", src: null, width: 1000, height: 1000, heightShare: 0.3 },
+    { caption: "bistro tables", alt: "Small bistro tables", src: null, width: 1500, height: 1000, heightShare: 0.44 },
+    { caption: "the pastry counter", alt: "The pastry counter", src: null, width: 1000, height: 1250, heightShare: 0.38 },
+  ] as { caption: string; alt: string; src: string | null; width: number; height: number; heightShare: number }[],
 }
 
 export const visit = {
@@ -129,6 +160,6 @@ export const visit = {
   directions: { label: "get directions" },
   instagram: { label: "message us on instagram" },
   map: {
-    placeholder: "[ map — styled in cream & brown ]",
+    label: "open stay. in google maps (victoria villa, maadi, cairo)",
   },
 }

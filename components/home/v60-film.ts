@@ -41,13 +41,11 @@ export const wordDirs = ["left", "right"] as const
 /** phones: up to this width the shorter scroll length and the row progress bar apply */
 export const FILM_PHONE_MAX = 700
 
-/** the tuned settings (Gohary's final values from the prototype's `const T`) */
-export const v60FilmDefaults = {
-  chapterVh: 125, // scroll length per chapter (vh), desktop + tablet
-  chapterVhPhone: 90, // scroll length per chapter (vh), phones (≤700px)
-  moveShare: 0.55, // part of each chapter spent moving the camera (rest = hold)
+/** how the film looks and moves: one set for desktop + tablet, one for phones (≤700px) */
+const desktopLook = {
+  moveShare: 0.5, // part of each chapter spent moving the camera (rest = hold)
   ease: "smooth" as FilmEase,
-  wordSlide: 1.3, // how far the giant words travel (1 = one word per chapter)
+  wordSlide: 1.5, // how far the giant words travel (1 = one word per chapter)
   wordOpacity: 0.3, // outline strength
   wordSize: 0.44, // letter height, as a share of the screen height
   wordY: 0.43, // vertical position (0 = top, 1 = bottom)
@@ -63,10 +61,39 @@ export const v60FilmDefaults = {
   wordDir: "left" as (typeof wordDirs)[number],
   glow: 1,
   slowmo: 0.35, // pour speed in the pour chapter
-  drift: 0.06, // slow push-in while a shot holds
+  drift: 0, // slow push-in while a shot holds
   lean: 1, // mouse lean strength
 }
+export type FilmLook = typeof desktopLook
+export type FilmBand = "desktop" | "phone"
+
+/** the tuned settings (Gohary's final values: desktop from the prototype's `const T`, phone tuned on a phone) */
+export const v60FilmDefaults = {
+  chapterVh: 160, // scroll length per chapter (vh), desktop + tablet
+  chapterVhPhone: 80, // scroll length per chapter (vh), phones (≤700px)
+  // how the camera follows the scroll (both bands)
+  follow: 7, // follow strength: higher = snappier, lower = floatier (Lenis already smooths the scroll)
+  maxChaptersPerSecond: 1.5, // speed limit, so a fast flick never whips the camera
+  settle: true, // when scrolling stops mid-move, glide gently to the nearest resting shot
+  settleRange: 0.25, // …but only if it's this close (share of a chapter)
+  curtainIn: 0.25, // nav links that cross the film: cream cover fade-in (s)
+  curtainOut: 0.3, // …and fade-out (s)
+  desktop: desktopLook,
+  phone: {
+    ...desktopLook,
+    moveShare: 0.9,
+    wordSlide: 1.45,
+    wordSize: 0.15,
+    wordY: 0.27,
+    wordGap: 0.49,
+    glow: 1.6,
+    drift: 0,
+    lean: 0.8,
+  } as FilmLook,
+}
 export type V60FilmTuning = typeof v60FilmDefaults
+
+export const filmBandAt = (width: number): FilmBand => (width <= FILM_PHONE_MAX ? "phone" : "desktop")
 
 /** the scroll length as CSS variables on the film wrapper (read by globals.css, so the height is right from the first paint) */
 export const filmLengthVars = (t: V60FilmTuning) =>

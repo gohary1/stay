@@ -2,7 +2,7 @@ import Link from "next/link"
 import type { ComponentProps, ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
-type Variant = "primary" | "secondary"
+type Variant = "primary" | "secondary" | "on-dark"
 
 const base =
   "inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full px-7 text-[16px] font-bold leading-none transition-colors duration-200"
@@ -10,6 +10,8 @@ const base =
 const variants: Record<Variant, string> = {
   primary: "bg-roast text-cream hover:bg-cherry",
   secondary: "border-[1.5px] border-roast text-roast hover:bg-roast hover:text-cream",
+  /** cream outline, for roast bands */
+  "on-dark": "border-[1.5px] border-cream text-cream hover:bg-cream hover:text-roast",
 }
 
 type CommonProps = {

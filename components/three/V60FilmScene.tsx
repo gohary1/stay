@@ -12,6 +12,8 @@ import {
   lerp,
   v60Shots,
   wordColors,
+  filmBandAt,
+  type FilmLook,
   type V60FilmTuning,
 } from "@/components/home/v60-film"
 
@@ -86,13 +88,13 @@ export default function V60FilmScene({
     const family =
       getComputedStyle(document.documentElement).getPropertyValue("--font-sour-gummy").trim() || '"Sour Gummy"'
 
-    const wordText = (w: string, t: V60FilmTuning) =>
+    const wordText = (w: string, t: FilmLook) =>
       t.wordCase === "UPPERCASE" ? w.toUpperCase() : t.wordCase === "Capitalised" ? w[0].toUpperCase() + w.slice(1) : w
-    const setWordFont = (t: V60FilmTuning) => {
+    const setWordFont = (t: FilmLook) => {
       bx.font = `${t.wordWeight} ${Math.round(bgH * t.wordSize)}px ${family}`
       if ("letterSpacing" in bx) bx.letterSpacing = `${(t.wordSpacing * bgH * t.wordSize).toFixed(1)}px`
     }
-    const measureWords = (t: V60FilmTuning) => {
+    const measureWords = (t: FilmLook) => {
       setWordFont(t)
       const gap = bgH * t.wordGap
       let x = 0
@@ -105,7 +107,7 @@ export default function V60FilmScene({
       wordsW = x
     }
 
-    const drawBg = (chf: number, glow: number, t: V60FilmTuning) => {
+    const drawBg = (chf: number, glow: number, t: FilmLook) => {
       const w = bgW
       const h = bgH
       bx.fillStyle = "#3A1914" // roast
@@ -151,7 +153,7 @@ export default function V60FilmScene({
       bx.fillRect(0, 0, w, h)
       bgTex.needsUpdate = true
     }
-    const wordKey = (t: V60FilmTuning) =>
+    const wordKey = (t: FilmLook) =>
       [t.wordSlide, t.wordOpacity, t.wordSize, t.wordY, t.wordStroke, t.wordGap, t.wordSpacing, t.wordFill, t.wordBlur,
         t.wordWeight, t.wordStyle, t.wordColor, t.wordCase, t.wordDir, t.glow].join("|")
 
@@ -161,8 +163,8 @@ export default function V60FilmScene({
     const B = new THREE.Vector3()
     const LA = new THREE.Vector3()
     const LB = new THREE.Vector3()
-    const pourOf = (i: number, t: V60FilmTuning) => (v60Shots[i].name === "pour" ? t.slowmo : v60Shots[i].pour)
-    const shotAt = (pp: number, t: V60FilmTuning) => {
+    const pourOf = (i: number, t: FilmLook) => (v60Shots[i].name === "pour" ? t.slowmo : v60Shots[i].pour)
+    const shotAt = (pp: number, t: FilmLook) => {
       const c = Math.min(count - 1, Math.floor(pp))
       const f = pp - c
       const from = v60Shots[c]
@@ -195,7 +197,7 @@ export default function V60FilmScene({
     const frame = (p: number, dt: number) => {
       if (!ready || disposed) return
       lastP = p
-      const t = tuning.current
+      const t = tuning.current[filmBandAt(window.innerWidth)]
       const s = shotAt(Math.min(Math.max(p, 0), count - 1e-4), t)
       // portrait screens: zoom out so the subject still fits
       const portrait = camera.aspect < 0.85 ? Math.min(1.6, 0.85 / camera.aspect) : 1

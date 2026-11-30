@@ -4,6 +4,8 @@ import { site } from "@/content/site"
 import { SmoothScroll } from "@/components/motion/SmoothScroll"
 import { Preloader, PreloaderHeadScript, PreloaderSite } from "@/components/layout/Preloader"
 import { DevTune } from "@/components/dev/DevTune"
+import { AnnouncementBar } from "@/components/layout/AnnouncementBar"
+import { AnnouncementBarHead } from "@/components/layout/AnnouncementBarHead"
 import "./globals.css"
 
 // All fonts are self-hosted from app/fonts (licences alongside). Nothing is fetched from Google.
@@ -66,11 +68,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${sourGummy.variable} ${dmSans.variable} ${caveat.variable}`} suppressHydrationWarning>
       <head>
         <PreloaderHeadScript />
+        <AnnouncementBarHead />
       </head>
       <body className="bg-cream text-espresso">
         <Preloader />
         <SmoothScroll>
-          <PreloaderSite>{children}</PreloaderSite>
+          <PreloaderSite>
+            {/* the same bar above the nav on every page; only its content changes (/menu: ticker) */}
+            <AnnouncementBar />
+            {children}
+          </PreloaderSite>
         </SmoothScroll>
         {/* dev only: tuning panel on ?tune (renders nothing in production) */}
         <DevTune />

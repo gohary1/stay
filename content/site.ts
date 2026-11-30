@@ -16,13 +16,13 @@ export const site = {
   },
 
   contact: {
-    address: "[ ADDRESS ]",
+    address: "Victoria Villa, Sarayat Al Gharbeyah, Maadi, Cairo",
     /** Short form for schema.org — street / area / city */
-    city: "[ CITY ]",
+    city: "Cairo",
     country: "EG",
     hours: "[ OPENING HOURS ]",
     /** Google Maps share link for "get directions" */
-    mapsUrl: "https://maps.google.com/?q=[ GOOGLE MAPS LINK ]",
+    mapsUrl: "https://maps.app.goo.gl/hZysj38PobbQ6qmS6",
     phone: "[ PHONE ]",
   },
 

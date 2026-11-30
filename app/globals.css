@@ -102,6 +102,10 @@
     outline-offset: 3px;
     border-radius: 999px;
   }
+  /* sections focused after a #link jump (so keyboard users continue from there) don't get a ring */
+  [tabindex="-1"]:focus {
+    outline: none;
+  }
 
   /* anchor targets land below sticky bars */
   [id] {
@@ -116,12 +120,13 @@
 ------------------------------------------------------------------- */
 @layer components {
   .hero {
-    /* fill the screen below the sticky nav (80px phones, 92px from 640px) */
-    min-height: calc(100svh - 80px);
+    /* fill the screen below the sticky nav (80px phones, 92px from 640px)
+       and the announcement bar (--bar-h, 0 once it's closed) */
+    min-height: calc(100svh - 80px - var(--bar-h, 0px));
   }
   @media (min-width: 640px) {
     .hero {
-      min-height: calc(100svh - 92px);
+      min-height: calc(100svh - 92px - var(--bar-h, 0px));
     }
   }
 
@@ -342,18 +347,18 @@
 }
 
 /* ------------------------------------------------------------------
-   "our corner" — the scroll-driven v60 chapter film on a roast band,
-   then the photo row (components/home/OurCorner.tsx, V60Film.tsx)
+   "our corner" — the scroll-driven v60 chapter film on a roast band
+   (components/home/OurCorner.tsx, V60Film.tsx)
    The film pins (sticky inside a tall wrapper); reduced motion: no pinning.
    Only transform + opacity are animated.
 ------------------------------------------------------------------- */
 @layer components {
   .corner {
-    margin-top: 1.5rem;
+    margin-block: 1.5rem 4rem;
   }
   @media (width >= 640px) {
     .corner {
-      margin-top: 2.5rem;
+      margin-block: 2.5rem 5rem;
     }
   }
 
@@ -376,11 +381,11 @@
      Scroll length per chapter comes from v60FilmDefaults via --film-chapter / --film-chapter-phone. */
   .film {
     position: relative;
-    height: calc(100svh + 4 * var(--film-chapter, 125vh));
+    height: calc(100svh + 4 * var(--film-chapter, 160vh));
   }
   @media (width <= 700px) {
     .film {
-      height: calc(100svh + 4 * var(--film-chapter-phone, 90vh));
+      height: calc(100svh + 4 * var(--film-chapter-phone, 80vh));
     }
   }
   .film-stage {
@@ -538,6 +543,36 @@
     pointer-events: none;
   }
 
+  /* "skip ↓": bottom-right, only while the film is pinned (data-pinned, set by V60Film) or keyboard-focused */
+  .film-skip {
+    position: absolute;
+    right: calc(clamp(20px, 4vw, 56px) - 10px);
+    bottom: 10px;
+    padding: 10px;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    line-height: 1;
+    color: color-mix(in srgb, var(--color-cream) 60%, transparent);
+    text-decoration: none;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .film-stage[data-pinned] .film-skip,
+  .film-skip:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .film-skip:hover,
+  .film-skip:focus-visible {
+    color: var(--color-cream);
+  }
+  .film-skip:focus-visible {
+    outline-color: var(--color-cream);
+    outline-offset: 0;
+  }
+
   @media (width <= 700px) {
     .film-prog {
       top: 16px;
@@ -605,54 +640,54 @@
       transform: rotate(-7deg);
     }
     .film-prog,
-    .film-hint {
+    .film-hint,
+    .film-skip {
       display: none;
     }
   }
+}
 
-  /* photo row: arch · paragraph · arch */
-  .corner-photos {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-areas:
-      "text text"
-      "a b";
-    gap: 1.5rem 1rem;
-    align-items: center;
-    width: 100%;
-    max-width: 1080px;
-    margin-inline: auto;
-    padding: 4rem 1.25rem 5rem;
+/* ------------------------------------------------------------------
+   Signatures title: the "o" of "for" is a slowly spinning pastry
+   (components/home/Signatures.tsx). The real letter stays in the text,
+   invisible, so the pastry takes its exact place at every size.
+   Its size + position are inline in Signatures.tsx (DONUT_STYLE), so it is
+   letter-sized even without this file; only the spin lives here.
+   Only transform is animated; reduced motion: it stands still.
+------------------------------------------------------------------- */
+@layer components {
+  .donut-o img {
+    animation: donut-spin 14s linear infinite;
   }
-  .corner[data-photos="roast"] .corner-photos {
-    padding-top: 1rem;
-  }
-  .corner-photos__a {
-    grid-area: a;
-  }
-  .corner-photos__b {
-    grid-area: b;
-  }
-  .corner-photos__text {
-    grid-area: text;
-  }
-  .corner-photos__p {
-    max-width: 34ch;
-    margin-inline: auto;
-    text-align: center;
-    font-size: var(--text-body-lg);
-    line-height: 1.6;
-  }
-  .corner[data-photos="roast"] .corner-photos__p {
-    color: color-mix(in srgb, var(--color-cream) 85%, transparent);
-  }
-  @media (width >= 768px) {
-    .corner-photos {
-      grid-template-columns: minmax(0, 250px) minmax(0, 1fr) minmax(0, 250px);
-      grid-template-areas: "a text b";
-      gap: clamp(1.5rem, 4vw, 4rem);
-      padding: 5rem 2rem 6rem;
+  @media (prefers-reduced-motion: reduce) {
+    .donut-o img {
+      animation: none;
     }
+  }
+}
+@keyframes donut-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* ------------------------------------------------------------------
+   Visit map pin (components/home/VisitMap.tsx): a gentle bob.
+   Only transform is animated; reduced motion: it stands still.
+------------------------------------------------------------------- */
+@layer components {
+  .map-pin {
+    animation: map-pin-bob 2.8s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .map-pin {
+      animation: none;
+    }
+  }
+}
+@keyframes map-pin-bob {
+  50% {
+    transform: translateY(-6px);
   }
 }
 
@@ -765,6 +800,352 @@
     .nav-panel__item,
     .nav-panel[data-open] .nav-panel__item {
       transition: none;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------
+   "the space" — the pinned photo drift (components/home/TheSpace.tsx)
+   The wrapper is one screen + the scroll length tall; the stage is sticky inside it and
+   TheSpace.tsx slides the row sideways (transform only). Lengths, gap, height scale and easing
+   come from the-space.ts as CSS variables (dev: ?tune=space).
+   Reduced motion: no pinning; the row is a normal sideways scroll area.
+------------------------------------------------------------------- */
+@layer components {
+  .space {
+    /* photos are sized from the screen height; phones get a smaller base */
+    --space-photo-base: 0.72;
+    /* the row starts where the heading starts (Container: 20px phones, 32px from 640px, 1200px max) */
+    --space-edge: 20px;
+  }
+  @media (width >= 640px) {
+    .space {
+      --space-edge: max(32px, calc((100% - 1200px) / 2 + 32px));
+    }
+  }
+  @media (width >= 768px) {
+    .space {
+      --space-photo-base: 1;
+    }
+  }
+
+  .space-pin {
+    height: calc(100vh + var(--space-length-phone, 160vh));
+    height: calc(100svh + var(--space-length-phone, 160vh));
+  }
+  @media (width >= 768px) {
+    .space-pin {
+      height: calc(100vh + var(--space-length, 200vh));
+      height: calc(100svh + var(--space-length, 200vh));
+    }
+  }
+
+  .space-stage {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(1.5rem, 4svh, 2.5rem);
+    height: 100vh;
+    height: 100svh;
+    /* clip (not hidden): no sideways scrollbar, and nothing can scroll this box by accident */
+    overflow: clip;
+  }
+  .space-intro {
+    max-width: 46ch;
+    margin-top: 1rem;
+    font-size: var(--text-body-lg);
+    line-height: 1.55;
+  }
+  @media (width < 640px) {
+    .space-intro {
+      font-size: var(--text-body);
+    }
+  }
+
+  .space-scroller {
+    /* --space-edge is a % of this box, so it lines up with the heading's container */
+    width: 100%;
+  }
+  .space-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-gap, 22px);
+    width: max-content;
+    padding-inline: var(--space-edge);
+    will-change: transform;
+  }
+  .space-photo {
+    position: relative;
+    flex: none;
+    height: calc(var(--share) * 100svh * var(--space-scale, 1) * var(--space-photo-base));
+  }
+  .space-photo__fig {
+    position: relative;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    border-radius: 28px;
+  }
+  .space-photo__img,
+  .space-photo__ph {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* placeholder blocks: warm gradients mixed only from the brand colours */
+  .space-photo:nth-child(6n + 1) .space-photo__ph {
+    background: radial-gradient(circle at 30% 30%, var(--color-oat), var(--color-caramel) 40%, var(--color-roast) 85%);
+  }
+  .space-photo:nth-child(6n + 2) .space-photo__ph {
+    background: radial-gradient(
+      circle at 70% 40%,
+      var(--color-oat),
+      color-mix(in srgb, var(--color-caramel) 70%, var(--color-roast)) 50%,
+      var(--color-cherry)
+    );
+  }
+  .space-photo:nth-child(6n + 3) .space-photo__ph {
+    background: linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--color-oat) 60%, var(--color-caramel)),
+      color-mix(in srgb, var(--color-caramel) 50%, var(--color-roast)) 60%,
+      var(--color-espresso)
+    );
+  }
+  .space-photo:nth-child(6n + 4) .space-photo__ph {
+    background: radial-gradient(circle at 50% 20%, var(--color-oat), var(--color-caramel) 45%, var(--color-cherry));
+  }
+  .space-photo:nth-child(6n + 5) .space-photo__ph {
+    background: linear-gradient(
+      200deg,
+      var(--color-caramel),
+      color-mix(in srgb, var(--color-caramel) 35%, var(--color-roast)) 55%,
+      var(--color-espresso)
+    );
+  }
+  .space-photo:nth-child(6n + 6) .space-photo__ph {
+    background: radial-gradient(
+      circle at 40% 70%,
+      var(--color-oat),
+      color-mix(in srgb, var(--color-caramel) 80%, var(--color-roast)) 50%,
+      var(--color-roast)
+    );
+  }
+  .space-photo__cap {
+    position: absolute;
+    left: 14px;
+    bottom: 14px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-roast) 55%, transparent);
+    color: var(--color-cream);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .space {
+      padding-block: 4rem;
+    }
+    .space-pin,
+    .space-stage {
+      height: auto;
+    }
+    .space-stage {
+      position: static;
+      overflow: visible;
+    }
+    .space-scroller {
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x proximity;
+      scroll-padding-inline: var(--space-edge);
+      padding-bottom: 12px;
+    }
+    .space-scroller:focus-visible {
+      border-radius: 28px;
+    }
+    .space-row {
+      transform: none !important;
+      will-change: auto;
+    }
+    .space-photo {
+      scroll-snap-align: start;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------
+   Announcement bar — above the nav on every page (components/layout/AnnouncementBar.tsx)
+   Same height + roast/cream everywhere; home: the house stamp, /menu: the slow ticker.
+   Sizes/speed come from announcement-bar.ts as CSS variables (dev: ?tune=bar).
+   html.bar-closed (set before first paint by AnnouncementBarHead) hides it and zeroes --bar-h.
+   Only transform is animated. Reduced motion: no ticker movement, no arrow nudge.
+------------------------------------------------------------------- */
+:root {
+  --bar-h: var(--bar-h-phone, 40px);
+}
+@media (min-width: 640px) {
+  :root {
+    --bar-h: var(--bar-h-desktop, 46px);
+  }
+}
+html.bar-closed {
+  --bar-h: 0px;
+}
+
+@layer components {
+  .bar {
+    position: relative;
+    height: var(--bar-h);
+    overflow: hidden;
+    background: var(--color-roast);
+    color: var(--color-cream);
+    font-family: var(--font-sans);
+  }
+  html.bar-closed .bar {
+    display: none;
+  }
+
+  /* × — sits beside the link (a button inside a link would break keyboards + screen readers) */
+  .bar-close {
+    position: absolute;
+    top: 0;
+    right: 4px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 100%;
+    cursor: pointer;
+    color: inherit;
+    opacity: 0.7;
+    transition: opacity 0.2s;
+  }
+  .bar-close:hover {
+    opacity: 1;
+  }
+  .bar :focus-visible {
+    outline-color: var(--color-cream);
+    outline-offset: -4px;
+  }
+
+  /* ---------- house stamp: the whole bar is the map link */
+  .bar-stamp {
+    display: flex;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 0 44px 0 12px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .bar-stamp__icon {
+    display: block;
+    width: 22px;
+    height: 22px;
+    flex: none;
+    pointer-events: none;
+  }
+  .bar-stamp__title {
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .bar-stamp__arrow {
+    display: inline-block;
+    pointer-events: none;
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .bar-stamp:hover .bar-stamp__arrow,
+  .bar-stamp:focus-visible .bar-stamp__arrow {
+    transform: translateX(var(--bar-nudge, 6px));
+  }
+  @media (max-width: 379px) {
+    /* the narrowest phones: the words matter more than the icon */
+    .bar-stamp {
+      gap: 7px;
+    }
+    .bar-stamp__icon {
+      display: none;
+    }
+  }
+  @media (min-width: 640px) {
+    .bar-stamp {
+      gap: 12px;
+      padding: 0 48px;
+      font-size: 14px;
+    }
+    .bar-stamp__title {
+      font-size: 17px;
+    }
+  }
+
+  /* ---------- ticker (/menu): two identical halves slide by one half, so the loop is seamless */
+  .bar-ticker {
+    display: flex;
+    height: 100%;
+    align-items: center;
+    /* stops short of the ×, so the moving words are cut off before they reach it */
+    margin-right: 44px;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+  }
+  .bar-ticker__track {
+    display: flex;
+    width: max-content;
+    pointer-events: none;
+    animation: bar-ticker var(--bar-ticker, 45s) linear infinite;
+  }
+  .bar-ticker:hover .bar-ticker__track,
+  .bar[data-offscreen] .bar-ticker__track {
+    animation-play-state: paused;
+  }
+  .bar-ticker__half {
+    display: flex;
+    flex: none;
+    align-items: center;
+  }
+  .bar-ticker__item {
+    padding: 0 20px;
+    white-space: nowrap;
+  }
+  .bar-ticker__star {
+    font-size: 10px;
+    opacity: 0.7;
+  }
+  .bar-ticker__static {
+    display: none;
+    padding: 0 20px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @keyframes bar-ticker {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bar-ticker__track {
+      display: none;
+      animation: none;
+    }
+    .bar-ticker__static {
+      display: block;
+    }
+    .bar-stamp__arrow {
+      transition: none;
+    }
+    .bar-stamp:hover .bar-stamp__arrow,
+    .bar-stamp:focus-visible .bar-stamp__arrow {
+      transform: none;
     }
   }
 }
@@ -949,5 +1330,120 @@ html.lenis body {
   to {
     opacity: 0;
     visibility: hidden;
+  }
+}
+
+/* ---------- reviews: "tell us about your first cup." (components/home/Reviews.tsx) ---------- */
+@layer components {
+  .reviews {
+    background: var(--color-roast);
+    color: var(--color-cream);
+    padding-block: clamp(64px, 9vw, 120px);
+    overflow-x: clip; /* the drifting rows are wider than the screen: never a sideways scrollbar */
+  }
+  .reviews__title {
+    text-align: center;
+    padding-inline: 5vw;
+    margin-bottom: clamp(28px, 3.5vw, 44px);
+  }
+  /* dev only: shown while the cards are placeholders */
+  .reviews__tag {
+    width: max-content;
+    margin: -12px auto 20px;
+    padding: 4px 12px;
+    border: 1px dashed var(--color-caramel);
+    border-radius: 999px;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+  }
+  .reviews__rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--reviews-gap, 18px);
+  }
+  .reviews__track {
+    display: flex;
+    width: max-content;
+    animation: reviews-drift var(--reviews-a, 55s) linear infinite;
+    will-change: transform;
+  }
+  .reviews__track--b {
+    animation-duration: var(--reviews-b, 65s);
+    animation-direction: reverse;
+  }
+  /* pause to read (hover or keyboard), and while the band is off screen */
+  .reviews:hover .reviews__track,
+  .reviews:focus-within .reviews__track,
+  .reviews__rows[data-offscreen] .reviews__track {
+    animation-play-state: paused;
+  }
+  /* each set ends with one gap, so two sets side by side loop seamlessly at -50% */
+  .reviews__set {
+    display: flex;
+    gap: var(--reviews-gap, 18px);
+    padding-inline-end: var(--reviews-gap, 18px);
+    margin: 0;
+    list-style: none;
+  }
+  .review-card {
+    flex: none;
+    width: min(var(--reviews-card-w, 300px), 80vw);
+    padding: 20px;
+    border-radius: 18px;
+    background: rgb(252 252 228 / 0.07); /* cream, see-through */
+    border: 1px solid rgb(252 252 228 / 0.14);
+  }
+  .review-card__stars {
+    color: var(--color-caramel); /* star symbols, not reading text; 6.2:1 on roast */
+    letter-spacing: 2px;
+    font-size: 14px;
+  }
+  .review-card__quote {
+    margin: 8px 0 12px;
+    line-height: 1.45;
+  }
+  .review-card__who {
+    font-size: 13px;
+    opacity: 0.7;
+  }
+  .reviews__cta {
+    display: flex;
+    justify-content: center;
+    padding-inline: 5vw;
+    margin-top: clamp(28px, 3.5vw, 40px);
+  }
+
+  /* reduced motion: no drifting. One still row the visitor scrolls sideways. */
+  @media (prefers-reduced-motion: reduce) {
+    .reviews__track {
+      animation: none;
+      will-change: auto;
+    }
+    .reviews__row--b,
+    .reviews__set[aria-hidden] {
+      display: none;
+    }
+    .reviews__row {
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: 5vw;
+      padding-block: 4px;
+    }
+    .reviews__row:focus-visible {
+      outline: 2px solid var(--color-cream);
+      outline-offset: 2px;
+    }
+    .reviews__set {
+      padding-inline: 5vw;
+    }
+    .review-card {
+      scroll-snap-align: start;
+    }
+  }
+}
+
+@keyframes reviews-drift {
+  to {
+    transform: translateX(-50%);
   }
 }

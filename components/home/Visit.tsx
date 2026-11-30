@@ -3,9 +3,9 @@ import { site } from "@/content/site"
 import { BlobCard, Container } from "@/components/ui/Container"
 import { Button } from "@/components/ui/Button"
 import { Hand, Heading, Label } from "@/components/ui/Typography"
-import { ImagePlaceholder } from "@/components/ui/ImagePlaceholder"
 import { HouseIcon } from "@/components/icons/Icons"
 import { Reveal } from "@/components/motion/Reveal"
+import { VisitMap } from "@/components/home/VisitMap"
 
 export function Visit() {
   const rows = [
@@ -58,7 +58,16 @@ export function Visit() {
               </div>
             </div>
 
-            <ImagePlaceholder label={visit.map.placeholder} className="blob-a aspect-square w-full bg-cream md:aspect-[4/5]" />
+            {/* the whole drawing is a link to the real location (same link as "get directions") */}
+            <a
+              href={site.contact.mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={visit.map.label}
+              className="group blob-a block aspect-square w-full overflow-hidden border-2 border-roast bg-oat md:aspect-[4/5]"
+            >
+              <VisitMap className="block size-full transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.03]" />
+            </a>
           </BlobCard>
         </Reveal>
       </Container>

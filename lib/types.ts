@@ -64,3 +64,13 @@ export interface ClientConfig {
     scrollFrameAnimation?: boolean
   }
 }
+
+/** One guest review (content/reviews.ts). */
+export type Review = {
+  quote: string
+  name: string
+  /** 1 to 5 */
+  stars: 1 | 2 | 3 | 4 | 5
+  /** true = made-up text for layout tests. Production hides every card while any review has this. */
+  placeholder?: boolean
+}

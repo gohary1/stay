@@ -9,6 +9,53 @@ import { Reveal } from "@/components/motion/Reveal"
 
 const shapes = ["a", "b", "c", "d"] as const
 
+/**
+ * The title with the first "o" of `donut.word` shown as a spinning pastry.
+ * The real "o" stays in the text (just made invisible), so the heading still reads "…come back for."
+ * for screen readers and search, and the pastry takes exactly the letter's place (see .donut-o in globals.css).
+ */
+/**
+ * Sour Gummy Bold's "o": ink 0.53em wide, 0.5em tall, sitting on the baseline; the span's top is the font's
+ * ascent (0.996em above the baseline). The pastry is 0.5em + 2px, centred where the letter's ink is
+ * (the extra 2px is split as 1px on each side, so it grows evenly around the same centre).
+ */
+const DONUT_STYLE = {
+  position: "absolute",
+  left: "calc(0.047em - 1px)",
+  top: "calc(0.496em - 1px)",
+  width: "calc(0.5em + 2px)",
+  height: "calc(0.5em + 2px)",
+  maxWidth: "none",
+  pointerEvents: "none",
+} as const
+
+function DonutTitle() {
+  const { title, donut } = signatures
+  const at = title.indexOf(donut.word)
+  if (at < 0) return title
+  const o = at + donut.word.indexOf("o")
+  return (
+    <>
+      {title.slice(0, o)}
+      {/* sized in em right here (not only in CSS), so it's always letter-sized, never photo-sized */}
+      <span className="donut-o" style={{ position: "relative", color: "transparent" }}>
+        o
+        {/* eslint-disable-next-line @next/next/no-img-element -- tiny decorative 15KB webp, no optimisation needed */}
+        <img
+          src={donut.src}
+          alt=""
+          aria-hidden="true"
+          width={192}
+          height={192}
+          decoding="async"
+          style={DONUT_STYLE}
+        />
+      </span>
+      {title.slice(o + 1)}
+    </>
+  )
+}
+
 export function Signatures() {
   return (
     <section aria-labelledby="signatures-title" className="py-20 sm:py-28" data-anim="signatures">
@@ -17,7 +64,9 @@ export function Signatures() {
           <div>
             <Label className="text-roast">{signatures.label}</Label>
             <Heading className="mt-4 text-roast">
-              <span id="signatures-title">{signatures.title}</span>
+              <span id="signatures-title">
+                <DonutTitle />
+              </span>
             </Heading>
           </div>
           <p className="max-w-[32ch] text-body-lg md:justify-self-end">{signatures.side}</p>

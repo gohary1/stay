@@ -4,9 +4,11 @@ import { Footer } from "@/components/layout/Footer"
 import { Hero } from "@/components/home/Hero"
 import { WhyStay } from "@/components/home/WhyStay"
 import { Signatures } from "@/components/home/Signatures"
+import { TheSpace } from "@/components/home/TheSpace"
 import { MenuPreview } from "@/components/home/MenuPreview"
 import { MakeItYours } from "@/components/home/MakeItYours"
 import { OurCorner } from "@/components/home/OurCorner"
+import { Reviews } from "@/components/home/Reviews"
 import { Visit } from "@/components/home/Visit"
 
 export default function Home() {
@@ -21,9 +23,11 @@ export default function Home() {
         <Hero />
         <WhyStay />
         <Signatures />
+        <TheSpace />
         <MenuPreview />
         <MakeItYours />
         <OurCorner />
+        <Reviews />
         <Visit />
       </main>
       <Footer />

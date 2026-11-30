@@ -21,14 +21,10 @@ Everything still to fill is written in `[ SQUARE BRACKETS ]`. To find them all: 
 
 | Placeholder | File | Notes |
 |---|---|---|
-| `[ ADDRESS ]` | `content/site.ts` → `contact.address` | Shown in Visit and in schema.org |
-| `[ CITY ]` | `content/site.ts` → `contact.city` | schema.org only |
 | `[ OPENING HOURS ]` | `content/site.ts` → `contact.hours` | Shown in Visit. For schema.org use a format like `Mo-Su 08:00-01:00` |
 | `[ PHONE ]` | `content/site.ts` → `contact.phone` | schema.org only. Remove it if there's no phone |
-| `[ GOOGLE MAPS LINK ]` | `content/site.ts` → `contact.mapsUrl` | Paste the full Google Maps share link for the "get directions" button |
 | `[ SITE URL ]` | `content/site.ts` → `url` | Real domain. Used for canonical URLs, Open Graph and schema.org |
 | `[ One or two lines about the space… ]` | `content/home.ts` → `ourCorner.side` | Copy from the client |
-| `[ map — styled in cream & brown ]` | `components/home/Visit.tsx` | Swap the placeholder for an embedded or static map |
 | `[ OG IMAGE ]` | `app/opengraph-image.tsx` | Currently a generated cream card with the logo. For a photo: delete this file and add `app/opengraph-image.jpg` (1200×630) |
 
 ### Photos
