@@ -55,7 +55,7 @@ function LetterTitle() {
                     <span key={ci} className="house-l donut-o" data-house-l="" style={{ position: "relative", color: "transparent" }}>
                       o
                       {/* eslint-disable-next-line @next/next/no-img-element -- tiny decorative 15KB webp, no optimisation needed */}
-                      <img src={donut.src} alt="" width={192} height={192} decoding="async" style={DONUT_STYLE} />
+                      <img src={donut.src} alt="" width={192} height={192} loading="lazy" decoding="async" style={DONUT_STYLE} />
                     </span>
                   ) : (
                     <span key={ci} className="house-l" data-house-l="">

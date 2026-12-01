@@ -4,6 +4,19 @@ import { Label } from "@/components/ui/Typography"
 import { HeroCup } from "./HeroCup"
 import { HeroFloaters } from "./HeroFloaters"
 import { heroTuningCss, heroTuningDefaults } from "./hero-tuning"
+import { cupStillSets, cupStillSrcSet } from "./cup-stills"
+
+// the cup still is the hero's biggest picture: fetch it first, and only the one size this screen shows.
+// One preload per look, limited to the screens that look covers (the same lists HeroCup's <picture> uses,
+// so the browser picks the same file and never downloads two). Plain <link> tags that belong to this page only
+// (ReactDOM.preload hints also reached /menu through its prefetch). They land at the top of the hero, ahead of
+// the <picture>, not in <head>: Next has already sent <head> by the time the page body is rendered.
+const stillSets = cupStillSets(heroTuningDefaults)
+const stillMedia: Record<string, string> = {
+  big: "(min-width: 2000px)",
+  laptop: "(min-width: 1024px) and (max-width: 1999.98px)",
+  phone: "(max-width: 1023.98px)",
+}
 
 /**
  * Centered "cup through the words" hero.
@@ -21,6 +34,18 @@ export function Hero() {
     <section aria-labelledby="hero-title" data-anim="hero" className="hero relative isolate flex items-center overflow-hidden">
       {/* layout numbers per screen size from hero-tuning.ts (cup size/offset, headline size/spacing, floaters) */}
       <style dangerouslySetInnerHTML={{ __html: heroTuningCss(heroTuningDefaults) }} />
+      {stillSets.map((s) => (
+        <link
+          key={s.look}
+          rel="preload"
+          as="image"
+          type="image/webp"
+          imageSrcSet={cupStillSrcSet(s)}
+          imageSizes={s.sizes}
+          media={stillMedia[s.look]}
+          fetchPriority="high"
+        />
+      ))}
       <HeroFloaters />
 
       <div className="relative mx-auto flex w-full flex-col items-center px-5 pb-14 pt-24 text-center sm:px-8 md:pb-16 md:pt-6">
