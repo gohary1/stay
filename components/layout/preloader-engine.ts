@@ -212,9 +212,9 @@ export function preloaderEngine(o: PreloaderOptions) {
       for (const a of el.getAnimations()) if (a.playState !== "finished") a.startTime = at
   }
   let booked = false
-  /** books the hero + cup at the deadline's beat, once. Called by a tiny script right after the hero's HTML
-   *  (components/home/Hero.tsx: the page's own "document ready" can come late), or else at document ready,
-   *  or at the latest when the deadline's curtain takes over. */
+  /** books the hero + cup at the deadline's beat, once. Called as soon as the browser has read the hero's
+   *  HTML (watched below: the page's own "document ready" can come seconds later on a slow phone), or else at
+   *  document ready, or at the latest when the deadline's curtain takes over. */
   const bookDeadline = () => {
     if (!backstop || booked || (lifted && !backstopStarted())) return
     const box = document.querySelector<HTMLElement>('[data-anim="hero-cup"] .hero-cup__canvas')
@@ -225,7 +225,18 @@ export function preloaderEngine(o: PreloaderOptions) {
     cupReveal = box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: "ease-out", fill: "forwards" })
     cupReveal.startTime = at
   }
-  ;(window as unknown as { __stayHero?: () => void }).__stayHero = bookDeadline
+  // watch the page arrive; once the hero's last parts (its two late fades: the line and the buttons) are there,
+  // book it. (No <script> inside the hero itself: React warns about those when it draws the page in the browser.)
+  if (document.readyState === "loading" && typeof MutationObserver === "function") {
+    const heroRead = () => document.querySelectorAll('[data-anim="hero"] .hero-fade--late').length >= 2
+    const watch = new MutationObserver(() => {
+      if (!heroRead()) return
+      watch.disconnect()
+      bookDeadline()
+    })
+    watch.observe(document.documentElement, { childList: true, subtree: true })
+    domReady.then(() => watch.disconnect())
+  }
   domReady.then(bookDeadline)
   let lifted = false
 
