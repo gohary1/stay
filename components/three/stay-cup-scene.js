@@ -5,14 +5,15 @@
 // - Hovering the cup spins the paper topper in place.
 // - Flick and let go: the cup keeps turning, slows down, then eases back upright (fling).
 // - Desktop: the cup leans and turns a little towards the mouse, wherever it is on the page (mouseLean).
-// (fling + mouseLean + meshopt decoder were added in the stay. repo — copy them into the Blender export copy too.)
+// - Quick start: the coffee level table is pre-computed, and every shader is prepared in the background before the cup shows.
+// This copy (stay. repo) is the master: after changing it, copy it to F:\blender\stay_cup\web\.
 //
 // usage:  const app = createStayCup(containerElement, '/models/stay_cup_animated.glb', { background: '#FCFCE4' });
 //         ...  app.dispose();
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'; // opens meshopt-compressed GLBs (added in the repo, not yet in F:\blender\stay_cup\web)
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'; // opens meshopt-compressed GLBs
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // ---- cup geometry (metres, glTF space, y up) – matches the model ----
@@ -26,35 +27,32 @@ function wallR(y) {
 }
 const innerR = (y) => wallR(y) - 0.0006;
 
-// For every tilt angle, where must the flat surface sit so the coffee keeps the same volume?
-// (sample points inside the cup once, then take the right percentile along the tilted "up" direction)
-// Same result as sorting all 40,000 values for each of the 181 angles, ~35x faster (was a ~5 s page freeze):
-// typed arrays + quickselect, which finds the one percentile value without a full sort.
-function buildLevelTable() {
-  const n = 40000, X = new Float64Array(n), Y = new Float64Array(n); let m = 0, seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  while (m < n) {
-    const y = rnd() * LID_IN, x = (rnd() * 2 - 1) * R_TOP, z = (rnd() * 2 - 1) * R_TOP;
-    if (x * x + z * z < innerR(y) ** 2 && y > 0.0012) { X[m] = x; Y[m] = y; m++; }
-  }
-  let below = 0; for (let i = 0; i < n; i++) if (Y[i] < LEVEL) below++;
-  const k = Math.min(n - 1, Math.floor((below / n) * n)), d = new Float64Array(n), table = [];
-  const select = (a, k) => {
-    let lo = 0, hi = a.length - 1;
-    while (hi > lo) {
-      const p = a[(lo + hi) >> 1]; let i = lo, j = hi;
-      while (i <= j) { while (a[i] < p) i++; while (a[j] > p) j--; if (i <= j) { const t = a[i]; a[i] = a[j]; a[j] = t; i++; j--; } }
-      if (k <= j) hi = j; else if (k >= i) lo = i; else break;
-    }
-    return a[k];
-  };
-  for (let deg = 0; deg <= 180; deg++) {
-    const a = (deg * Math.PI) / 180, nx = Math.sin(a), ny = Math.cos(a);
-    for (let i = 0; i < n; i++) d[i] = nx * X[i] + ny * Y[i];
-    table.push(select(d, k));
-  }
-  return table;
-}
+// For every tilt angle (0..180 degrees), where the flat coffee surface must sit so the coffee keeps the same volume.
+// Worked out once ahead of time (40,000 points sampled inside the cup, then the right percentile along the tilted
+// "up" direction) and stored here, because computing it in the browser froze the page for seconds.
+// If the cup shape, LEVEL or LID_IN ever change, these numbers must be regenerated.
+const LEVEL_TABLE = new Float64Array([
+  0.13650109, 0.13648691, 0.13646118, 0.13637797, 0.13627746, 0.13612975, 0.13590076, 0.13563322, 0.1353189, 0.13497682,
+  0.1345753, 0.13412094, 0.13367034, 0.13321076, 0.13269411, 0.13219516, 0.13161202, 0.131008, 0.13035212, 0.12973744,
+  0.12911243, 0.12841333, 0.12773757, 0.12700269, 0.12621274, 0.1253629, 0.12457476, 0.1237394, 0.12286439, 0.1219556,
+  0.12099573, 0.11996394, 0.11895644, 0.11793873, 0.11689176, 0.11582358, 0.1146938, 0.11357925, 0.11244804, 0.11128569,
+  0.11005587, 0.10883271, 0.10758593, 0.10633071, 0.10504066, 0.10363969, 0.10233209, 0.10100156, 0.099628589, 0.098205789,
+  0.096800049, 0.095353368, 0.093825125, 0.092302089, 0.090792246, 0.08922283, 0.087648629, 0.086045445, 0.084440053, 0.082801536,
+  0.081134418, 0.079492326, 0.077881138, 0.076199192, 0.074485497, 0.072822134, 0.071074647, 0.069357794, 0.067653609, 0.065985127,
+  0.064182182, 0.062447278, 0.060728327, 0.058939923, 0.057123364, 0.055354283, 0.053539518, 0.05173936, 0.04999767, 0.048328771,
+  0.046630215, 0.044824328, 0.043161994, 0.041509148, 0.039804039, 0.038172352, 0.036532788, 0.034990864, 0.033459199, 0.031963854,
+  0.03048239, 0.029014467, 0.027461957, 0.026105814, 0.02466602, 0.023315044, 0.021955193, 0.020621355, 0.019273045, 0.017932529,
+  0.016627415, 0.015258825, 0.01403855, 0.0127607, 0.01151075, 0.010371554, 0.0093140734, 0.0082673892, 0.0072883169, 0.0062747928,
+  0.0053841898, 0.0045142194, 0.0036580366, 0.0028220893, 0.0020196319, 0.0012111148, 0.0004636272, -0.00031084691, -0.0010659453, -0.0017619765,
+  -0.0024065493, -0.0030863057, -0.0037547225, -0.0043606548, -0.0049146302, -0.0055176857, -0.0061179361, -0.0067058382, -0.0072837154, -0.0078069262,
+  -0.0082697587, -0.0087522252, -0.0092583798, -0.0097712825, -0.01025314, -0.010697414, -0.01116485, -0.011563997, -0.011954093, -0.012404939,
+  -0.012752275, -0.013049451, -0.013465342, -0.01385528, -0.014195908, -0.014480467, -0.014811943, -0.015080952, -0.015429743, -0.015682849,
+  -0.015978651, -0.016218602, -0.016476662, -0.016688937, -0.016944476, -0.017153762, -0.017320012, -0.017573167, -0.017736479, -0.017888337,
+  -0.018027021, -0.018248074, -0.018376701, -0.018474151, -0.018627505, -0.018794656, -0.018908068, -0.019044448, -0.01913032, -0.019155914,
+  -0.019181294, -0.019247903, -0.019267363, -0.01932884, -0.01943542, -0.019471187, -0.019516735, -0.019569821, -0.019568724, -0.019609979,
+  -0.019614293,
+]);
+function buildLevelTable() { return LEVEL_TABLE; }
 function levelFor(table, theta) {           // theta: angle between liquid "up" and cup axis
   const f = Math.min(180, Math.max(0, (theta * 180) / Math.PI)), i = Math.floor(f), t = f - i;
   return table[i] * (1 - t) + table[Math.min(180, i + 1)] * t;
@@ -157,7 +155,9 @@ export function createStayCup(container, url, opts = {}) {
   });
   capMat.clippingPlanes = [clip];
 
+  let disposed = false;
   new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(url, (gltf) => {
+    if (disposed) return;
     const model = gltf.scene; model.position.set(0, -0.075, 0); pivot.add(model);
     model.traverse((m) => {
       if (!m.isMesh) return;
@@ -224,9 +224,64 @@ export function createStayCup(container, url, opts = {}) {
       }
       a.play();
     }
-    state.ready = true;
-    if (o.onReady) o.onReady();
+    // let the graphics card prepare the cup's materials in the background first (no page freeze), then show it
+    pivot.visible = false;
+    const show = () => { if (disposed) return; pivot.visible = true; state.ready = true; if (o.onReady) o.onReady(); };
+    if (renderer.compileAsync) warmUp(model).then(show, show);
+    else show();
   });
+
+  // Prepares every shader version the cup's first frame will use, all at once (the graphics card compiles them
+  // side by side, off the page's main thread), and resolves when all of them are ready. compileAsync on its own
+  // misses three kinds, which then compiled on the first frame (a 1–3.5 s freeze on a first visit):
+  // - the see-through plastic first draws what's behind it into an off-screen image: no tone mapping there,
+  //   and the plastic's back faces are drawn back-side-only in that pass;
+  // - the coffee, bubbles and coffee surface are cut by the clipping plane, but three.js only prepares a shader
+  //   for "clipped" after it has drawn something clipped. So it first draws one invisible clipped dot.
+  function warmUp(model) {
+    const warm = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+    const plain = [], clipped = [], twoSidedGlass = new Set();
+    model.traverse((m) => {
+      if (!m.isMesh) return;
+      (m.material.clippingPlanes?.length ? clipped : plain).push(m);
+      if (m.material.transmission > 0 && m.material.side === THREE.DoubleSide) twoSidedGlass.add(m.material);
+    });
+    if (state.cap) clipped.push(state.cap);
+    const compile = (meshes, target) => {
+      renderer.setRenderTarget(target);
+      for (const m of meshes) renderer.compile(m, camera, scene);
+      renderer.setRenderTarget(null);
+    };
+    // 1) clipped parts: draw one invisible clipped dot so three.js switches to "1 clipping plane", then prepare them.
+    //    (The dot goes first: drawing waits for everything already queued, so it should only wait for its own tiny shader.)
+    const dotMat = new THREE.MeshBasicMaterial({ clippingPlanes: [clip], colorWrite: false, depthWrite: false });
+    const dot = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3)), dotMat);
+    dot.frustumCulled = false;
+    renderer.setRenderTarget(warm); renderer.render(new THREE.Scene().add(dot), camera); renderer.setRenderTarget(null);
+    compile(clipped, null);
+    compile(clipped, warm);
+    // back to "no clipping planes" (every draw starts there), without drawing anything
+    renderer.setRenderTarget(warm); renderer.render(new THREE.Scene(), camera); renderer.setRenderTarget(null);
+    // 2) plain parts: screen, off-screen, and the glass back faces off-screen
+    compile(plain, null);
+    compile(plain, warm);
+    for (const m of twoSidedGlass) m.side = THREE.BackSide;
+    compile(plain.filter((m) => twoSidedGlass.has(m.material)), warm);
+    for (const m of twoSidedGlass) m.side = THREE.DoubleSide;
+    // 3) meanwhile, hand the textures to the graphics card one per frame (all at once they stall the first frame),
+    //    then wait until it reports every shader ready (checked every 10 ms, like three's compileAsync)
+    const textures = new Set();
+    for (const m of [...plain, ...clipped]) for (const v of Object.values(m.material)) if (v && v.isTexture) textures.add(v);
+    const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+    return (async () => {
+      for (const tex of textures) { if (disposed) break; renderer.initTexture(tex); await nextFrame(); }
+      await new Promise((resolve) => {
+        const check = () => (disposed || renderer.info.programs.every((p) => p.isReady()) ? resolve() : setTimeout(check, 10));
+        check();
+      });
+      warm.dispose(); dot.geometry.dispose(); dotMat.dispose();
+    })();
+  }
 
   // ---- input: drag to tip the cup, hover to spin the topper ----
   const el = renderer.domElement; let dragging = false, px = 0, py = 0;
@@ -512,6 +567,7 @@ export function createStayCup(container, url, opts = {}) {
     setRotation(q) { state.q.copy(q); state.lastQ.copy(state.qTilt).multiply(q); state.lastInput = state.time; },
     enableTilt, tiltNeedsTap: () => needsTap && !state.tiltOn,
     dispose() {
+      disposed = true;
       renderer.setAnimationLoop(null); ro.disconnect(); if (io) io.disconnect(); window.removeEventListener('deviceorientation', onOrient);
       el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerup', onUp); el.removeEventListener('pointercancel', onUp);
