@@ -3,4 +3,4 @@ export const isValidEmail = (value: string) =>
   value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)
 
 /** What /api/subscribe answers with. */
-export type SubscribeStatus = "ok" | "invalid" | "not_configured" | "error"
+export type SubscribeStatus = "ok" | "invalid" | "not_configured" | "too_many" | "error"

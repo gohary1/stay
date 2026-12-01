@@ -75,10 +75,11 @@ export const site = {
       placeholder: "your email",
       submit: "sign up",
       sending: "sending…",
-      success: "you're on the list. see you soon.",
+      success: "almost there. check your inbox to confirm.",
       error: "that didn't work, try again",
       invalid: "that email doesn't look right",
       notConfigured: "sign-ups open soon",
+      tooMany: "easy there. try again in a bit.",
     },
     /** "{year}" becomes the current year */
     copyright: "© {year} stay. coffee place",

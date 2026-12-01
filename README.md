@@ -72,6 +72,22 @@ any text colour (roast on cream, cream on dark). The original is `logo.png`. The
 To swap in an SVG: replace the file and update the `logo-mask` utility in `app/globals.css` (and the
 aspect ratio in `components/ui/Logo.tsx`).
 
+### Email sign-up (Brevo)
+
+The footer's "be a regular." form posts to `app/api/subscribe/route.ts`, which uses Brevo's **double opt-in**:
+Brevo emails a "confirm" link, and only people who click it join the list. Set these in Vercel → Settings →
+Environment Variables (and in `.env.local` for testing):
+
+| Variable | Where to find it |
+|---|---|
+| `BREVO_API_KEY` | Brevo → SMTP & API → API keys |
+| `BREVO_LIST_ID` | Brevo → Contacts → Lists (the number of the list) |
+| `BREVO_DOI_TEMPLATE_ID` | Brevo → Campaigns → Templates: a template with the `{{ doubleoptin }}` confirm link (tag it "optin") |
+| `BREVO_DOI_REDIRECT_URL` | optional: where people land after confirming (default: the homepage) |
+
+Without them the form answers "sign-ups open soon". The route only accepts JSON from the site itself,
+and allows 5 tries per 10 minutes per visitor.
+
 ---
 
 ## Where things live

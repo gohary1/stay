@@ -6,7 +6,7 @@ import { isValidEmail, type SubscribeStatus } from "@/lib/email"
 
 const t = site.footer.signup
 
-type UiState = "idle" | "sending" | "success" | "error" | "invalid" | "not_configured"
+type UiState = "idle" | "sending" | "success" | "error" | "invalid" | "not_configured" | "too_many"
 
 const messages: Record<UiState, string> = {
   idle: "",
@@ -15,6 +15,7 @@ const messages: Record<UiState, string> = {
   error: t.error,
   invalid: t.invalid,
   not_configured: t.notConfigured,
+  too_many: t.tooMany,
 }
 
 /** "be a regular." — email field and arrow in one rounded pill. Posts to /api/subscribe. */
@@ -45,7 +46,7 @@ export function SubscribeForm() {
       if (status === "ok") {
         setState("success")
         form.reset()
-      } else if (status === "invalid" || status === "not_configured") {
+      } else if (status === "invalid" || status === "not_configured" || status === "too_many") {
         setState(status)
       } else {
         setState("error")
