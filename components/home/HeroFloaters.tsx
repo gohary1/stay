@@ -46,7 +46,8 @@ function Art({ kind }: { kind: Kind }) {
   if (kind === "topper") {
     // the real paper topper artwork, trimmed from design/source-images/assets/paper.png
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src="/images/assets/topper-float.webp" alt="" width={480} height={285} className="block h-auto w-full" />
+    // fetchPriority high: it's the page's largest image on first paint (LCP)
+    return <img src="/images/assets/topper-float.webp" alt="" width={480} height={285} fetchPriority="high" className="block h-auto w-full" />
   }
   if (kind === "ice") {
     return (

@@ -1,3 +1,4 @@
+import { preload } from "react-dom"
 import { hero } from "@/content/home"
 import { Button } from "@/components/ui/Button"
 import { Label } from "@/components/ui/Typography"
@@ -13,6 +14,11 @@ import { heroTuningCss, heroTuningDefaults } from "./hero-tuning"
  * the 3D cup loads afterwards inside a box that already has its final size.
  */
 export function Hero() {
+  // start downloading the cup model with the page, not after the 3D code arrives (it's the biggest file on
+  // the page: on a slow phone that alone made the cup ~12 s later). Low priority, so it never holds up the
+  // page's own files. crossOrigin "anonymous" matches how three.js fetches it, so the browser reuses this download.
+  preload(hero.model.src, { as: "fetch", crossOrigin: "anonymous", fetchPriority: "low" })
+
   // "stay a little longer." → "stay a" / "little" / "longer." (the first two share a line from 768px up)
   const words = hero.title.split(" ")
   const lines = [words.slice(0, 2).join(" "), words.slice(2, -1).join(" "), words.at(-1)]
