@@ -45,8 +45,11 @@ export default function StayCup({
 }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const app = useRef<App | null>(null);
-  const ready = useRef(onReady); ready.current = onReady;
+  const ready = useRef(onReady);
   const [askTilt, setAskTilt] = useState(false);
+
+  // keep the latest onReady without restarting the scene (updated after render, not during it)
+  useEffect(() => { ready.current = onReady; }, [onReady]);
 
   useEffect(() => {
     if (!box.current) return;
