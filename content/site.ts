@@ -87,6 +87,16 @@ export const site = {
     signoff: "see you for another cup.",
   },
 
+  /** The "page not found" page (app/not-found.tsx), shown for any address that doesn't exist */
+  notFound: {
+    metaTitle: "page not found",
+    label: "404",
+    title: "this cup's empty.",
+    line: "the page you're looking for isn't here. maybe it went for a refill.",
+    home: "back home",
+    menu: "see the menu",
+  },
+
   /** Small words used inside components */
   ui: {
     currency: "LE",

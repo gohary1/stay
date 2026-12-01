@@ -1274,7 +1274,8 @@ html.lenis body {
     /* safety net: if the script never runs, get out of the way after 4 s */
     animation: preloader-failsafe 0.4s ease-out 4s forwards;
   }
-  .preloader.is-done {
+  .preloader.is-done,
+  html.preloader-skip .preloader {
     display: none;
   }
 

@@ -58,9 +58,15 @@ export type PreloaderOptions = {
  * - `preloader-on` (locks scrolling) and `preloader-wait` (holds the hero entrance until the
  *   "stay:preloader-done" event). A 4 s timer clears both, in case anything breaks.
  * - Seen before in this browser → also `preloader-fast` (files are cached, so the quick version plays).
+ * - Not-found page (Next puts <meta name="robots" content="noindex"> in its head, above this script)
+ *   → `preloader-skip` instead: no preloader, the 404 page shows straight away.
  */
 export function preloaderHead(key: string) {
   const d = document.documentElement
+  if (document.querySelector('meta[name="robots"][content*="noindex"]')) {
+    d.classList.add("preloader-skip")
+    return
+  }
   d.classList.add("preloader-on", "preloader-wait")
   try {
     if (localStorage.getItem(key) === "1") d.classList.add("preloader-fast")
@@ -91,6 +97,12 @@ export function preloaderEngine(o: PreloaderOptions) {
   const found = document.getElementById(o.id)
   if (!found) return
   const pre: HTMLElement = found
+  // not-found page: the head script decided to skip it
+  if (d.classList.contains("preloader-skip")) {
+    pre.classList.add("is-done")
+    dispatchEvent(new Event("stay:preloader-done"))
+    return
+  }
   // repeat visit: everything below plays `speed` times as long (0.6 = 40% quicker)
   const fast = d.classList.contains("preloader-fast")
   const m = o.m
