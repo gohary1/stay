@@ -9,12 +9,15 @@
 // - Light when idle: once everything has settled it draws 30 frames a second (full rate again on any input), skips the
 //   floating-ice check while upright, checks only ~135 outer points per ice cube, and doesn't re-check the
 //   see-through materials' settings every frame.
+// - Baked lighting: the blurred "room" lighting is loaded from a small file made ahead of time (npm run bake:lighting,
+//   option `lighting`) instead of being built on every visit, which compiled several big shaders at once and froze
+//   phones for about a second. If the file can't be loaded it is built the old way.
 // - Sharp, and adapts: it draws at the screen's full pixel ratio (up to maxPixelRatio, 3 = every pixel of a phone
 //   screen). If the frame rate stays under minFps for 2 s while the cup is moving, it steps the pixel ratio down
 //   (3 → 2.5 → 2 → 1.75 → 1.5 → 1.25 → 1) and steps back up once it runs smoothly again (adaptiveResolution).
 // This copy (stay. repo) is the master: after changing it, copy it to F:\blender\stay_cup\web\.
 //
-// usage:  const app = createStayCup(containerElement, '/models/stay_cup_animated.glb', { background: '#FCFCE4' });
+// usage:  const app = createStayCup(containerElement, '/models/stay_cup_animated.glb', { background: '#FCFCE4', lighting: '/lighting/room-light.bin' });
 //         ...  app.dispose();
 
 import * as THREE from 'three';
@@ -100,6 +103,51 @@ function ignoreSideFlips(m) {
   });
 }
 
+// The baked lighting (scripts/bake-lighting.mjs): exactly what new PMREMGenerator(renderer).fromScene(new
+// RoomEnvironment(), 0.04) makes, stored compactly. Unpacking it on the graphics card takes one tiny shader.
+// Resolves with a render target whose .texture goes in scene.environment (dispose the target when done).
+export async function loadBakedLighting(renderer, url) {
+  if (typeof DecompressionStream === 'undefined') throw new Error('no DecompressionStream');
+  const res = await fetch(url);
+  if (!res.ok || !res.body) throw new Error('lighting file: ' + res.status);
+  const buf = new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  if (String.fromCharCode(buf[0], buf[1], buf[2], buf[3]) !== 'SL01') throw new Error('lighting file: unknown format');
+  const w = buf[4] | (buf[5] << 8), h = buf[6] | (buf[7] << 8), row = w * 4, px = buf.subarray(8);
+  if (px.length !== w * h * 4) throw new Error('lighting file: wrong size');
+  // undo the gradient guess (left + up - upper-left), in place, row by row (128 rows at a time, so it never
+  // holds the page up for long on a slow phone)
+  for (let y = 0; y < h; y++) {
+    if (y && y % 128 === 0) await new Promise((r) => setTimeout(r, 0));
+    for (let i = y * row, end = i + row; i < end; i++) {
+      const x = i - y * row, a = x >= 4 ? px[i - 4] : 0, b = y ? px[i - row] : 0, d = x >= 4 && y ? px[i - row - 4] : 0;
+      const g = a + b - d;
+      px[i] = (px[i] + (g < 0 ? 0 : g > 255 ? 255 : g)) & 255;
+    }
+  }
+  // RGBE bytes -> the half-float lighting image, drawn 1:1 into a target set up like PMREMGenerator's own
+  const src = new THREE.DataTexture(px, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
+  src.magFilter = src.minFilter = THREE.NearestFilter; src.generateMipmaps = false; src.needsUpdate = true;
+  const rt = new THREE.WebGLRenderTarget(w, h, {
+    magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false, type: THREE.HalfFloatType,
+    format: THREE.RGBAFormat, colorSpace: THREE.LinearSRGBColorSpace, depthBuffer: false,
+  });
+  rt.texture.mapping = THREE.CubeUVReflectionMapping; rt.texture.name = 'PMREM.cubeUv';
+  // (texelFetch reads each stored pixel exactly; GLSL 3 = WebGL 2, which three.js always uses now)
+  const mat = new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3, uniforms: { t: { value: src } }, depthTest: false, depthWrite: false,
+    vertexShader: 'in vec3 position; void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'precision highp float; uniform sampler2D t; out vec4 o; void main(){'
+      + ' vec4 c = texelFetch(t, ivec2(gl_FragCoord.xy), 0);'
+      + ' o = vec4(c.a > 0.0 ? c.rgb * exp2(c.a * 255.0 - 128.0) : vec3(0.0), 1.0); }',
+  });
+  const quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), mat);
+  quad.frustumCulled = false;
+  const prev = renderer.getRenderTarget();
+  renderer.setRenderTarget(rt); renderer.render(quad, new THREE.Camera()); renderer.setRenderTarget(prev);
+  src.dispose(); mat.dispose(); quad.geometry.dispose();
+  return rt;
+}
+
 export function createStayCup(container, url, opts = {}) {
   const o = {
     background: '#FCFCE4', autoReturn: true, returnDelay: 1.2, dragSpeed: 0.008,
@@ -122,6 +170,7 @@ export function createStayCup(container, url, opts = {}) {
     maxPixelRatio: 3,                       // sharpest it draws: 3 = every pixel of a 3x phone screen (the screen's own ratio if lower)
     adaptiveResolution: true,               // step the pixel ratio down when frames get slow, back up when smooth again
     minFps: 50,                             // under this for 2 s (while moving) = step down
+    lighting: null,                         // baked lighting file (npm run bake:lighting); null = build it here (slower start)
     ...opts,
   };
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: o.background == null });
@@ -142,8 +191,13 @@ export function createStayCup(container, url, opts = {}) {
 
   const scene = new THREE.Scene();
   if (o.background != null) scene.background = new THREE.Color(o.background);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  // lighting: the baked file if given (fast), else built here (compiles several big shaders: ~1 s freeze on phones)
+  let pmrem = null, bakedLight = null;
+  const buildLight = () => { pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; };
+  const lightReady = !o.lighting ? Promise.resolve(buildLight())
+    : loadBakedLighting(renderer, o.lighting).then(
+      (rt) => { if (disposed) rt.dispose(); else { bakedLight = rt; scene.environment = rt.texture; } },
+      () => { if (!disposed) buildLight(); });
   scene.environmentIntensity = o.envIntensity;
   const key = new THREE.DirectionalLight(0xfff4e6, 0.9); key.position.set(-0.6, 0.9, 1.0); scene.add(key);
   const rim = new THREE.DirectionalLight(0xffffff, 0.5); rim.position.set(0.5, 0.4, -1.0); scene.add(rim);
@@ -283,8 +337,12 @@ export function createStayCup(container, url, opts = {}) {
     // the scene clock restarts at 0 when the cup appears, so its first frame is always the same pose
     // (the ice's idle wobble follows this clock; the hero's still image is rendered at time 0)
     const show = () => { if (disposed) return; pivot.visible = true; state.time = 0; state.ready = true; fps.shownAt = performance.now(); if (o.onReady) o.onReady(); };
-    if (renderer.compileAsync) warmUp(model).then(show, show);
-    else show();
+    // (the shaders depend on the lighting, so it has to be in place first)
+    lightReady.then(() => {
+      if (disposed) return;
+      if (renderer.compileAsync) warmUp(model).then(show, show);
+      else show();
+    });
   });
 
   // Prepares every shader version the cup's first frame will use, all at once (the graphics card compiles them
@@ -689,7 +747,7 @@ export function createStayCup(container, url, opts = {}) {
       el.removeEventListener('pointerenter', onEnter); el.removeEventListener('pointerleave', onLeave);
       window.removeEventListener('pointermove', onWinMove); document.documentElement.removeEventListener('pointerleave', onWinLeave);
       window.removeEventListener('stay:cup-boost', onBoost);
-      renderer.dispose(); pmrem.dispose(); el.remove();
+      renderer.dispose(); if (pmrem) pmrem.dispose(); if (bakedLight) bakedLight.dispose(); el.remove();
     },
   };
 }

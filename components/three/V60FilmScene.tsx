@@ -5,6 +5,7 @@ import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js" // the GLB is meshopt-compressed
+import { loadBakedLighting } from "./stay-cup-scene"
 import {
   bezier,
   clamp01,
@@ -61,9 +62,25 @@ export default function V60FilmScene({
     container.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
-    const pmrem = new THREE.PMREMGenerator(renderer)
-    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-    scene.environment = env
+    // lighting: the same baked "room" light as the cup (public/lighting, npm run bake:lighting) instead of
+    // building it here, which compiled several big shaders at once (a long freeze on phones); built here only
+    // if the file can't be loaded
+    let pmrem: THREE.PMREMGenerator | null = null
+    let env: THREE.Texture | null = null
+    let bakedLight: THREE.WebGLRenderTarget | null = null
+    const lightReady = loadBakedLighting(renderer, "/lighting/room-light.bin").then(
+      (rt: THREE.WebGLRenderTarget) => {
+        if (disposed) return rt.dispose()
+        bakedLight = rt
+        scene.environment = rt.texture
+      },
+      () => {
+        if (disposed) return
+        pmrem = new THREE.PMREMGenerator(renderer)
+        env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+        scene.environment = env
+      },
+    )
     const key = new THREE.DirectionalLight(0xfff0dc, 1.0)
     key.position.set(-0.6, 0.9, 1.0)
     const rim = new THREE.DirectionalLight(0xffe2c0, 0.7)
@@ -264,7 +281,8 @@ export default function V60FilmScene({
     const warmTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(
       src,
-      (gltf) => {
+      (gltf) => lightReady.then(() => {
+        // (the shaders depend on the lighting, so it has to be in place before they are prepared)
         if (disposed) return
         const model = gltf.scene
         model.traverse((o) => {
@@ -324,7 +342,7 @@ export default function V60FilmScene({
           frame(lastP, 0)
           onReady({ frame })
         })()
-      },
+      }),
       undefined,
       () => onError?.(),
     )
@@ -344,8 +362,9 @@ export default function V60FilmScene({
       })
       bgTex.dispose()
       warmTarget.dispose()
-      env.dispose()
-      pmrem.dispose()
+      env?.dispose()
+      pmrem?.dispose()
+      bakedLight?.dispose()
       renderer.dispose()
       renderer.domElement.remove()
     }

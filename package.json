@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "render:cup-still": "node scripts/render-cup-still.mjs"
+    "render:cup-still": "node scripts/render-cup-still.mjs",
+    "bake:lighting": "node scripts/bake-lighting.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

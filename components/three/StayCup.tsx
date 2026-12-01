@@ -1,6 +1,6 @@
 'use client';
 // Stay iced cup – drop-in Next.js component.
-// Put stay_cup_animated.glb in /public/models/ and stay-cup-scene.js next to this file.
+// Put stay_cup_animated.glb in /public/models/, room-light.bin in /public/lighting/ and stay-cup-scene.js next to this file.
 //   <StayCup />                       (fills its parent: give the parent a height)
 //   <StayCup background={null} />     (transparent background, shows your section colour / text behind)
 // Phones: the cup leans when the phone is tilted. Android starts by itself; iPhone needs one tap,
@@ -12,6 +12,7 @@ import { createStayCup } from './stay-cup-scene';
 
 type Props = {
   src?: string;                    // where the GLB lives in /public
+  lighting?: string | null;        // baked lighting file in /public (npm run bake:lighting); null = build it in the browser (slower start)
   background?: string | null;      // colour behind the cup, or null for transparent
   autoReturn?: boolean;            // ease back upright after the user lets go
   coffeeBrightness?: number;       // 1 = as in the model, higher = lighter coffee (default 1.2)
@@ -30,6 +31,7 @@ type App = ReturnType<typeof createStayCup> & { enableTilt: () => Promise<boolea
 
 export default function StayCup({
   src = '/models/stay_cup_animated.glb',
+  lighting = '/lighting/room-light.bin',
   background = '#FCFCE4',
   autoReturn = true,
   coffeeBrightness = 1.2,
@@ -54,12 +56,12 @@ export default function StayCup({
   useEffect(() => {
     if (!box.current) return;
     app.current = createStayCup(box.current, src, {
-      background, autoReturn, coffeeBrightness, exposure, iceReaction, tilt, tiltStrength,
+      background, autoReturn, coffeeBrightness, exposure, iceReaction, tilt, tiltStrength, lighting,
       onReady: () => ready.current?.(),
       onTiltNeedsTap: () => setAskTilt(true),        // only happens on iPhone / iPad
     }) as App;
     return () => { app.current?.dispose(); app.current = null; setAskTilt(false); };
-  }, [src, background, autoReturn, coffeeBrightness, exposure, iceReaction, tilt, tiltStrength]);
+  }, [src, lighting, background, autoReturn, coffeeBrightness, exposure, iceReaction, tilt, tiltStrength]);
 
   return (
     <div className={className} style={{ position: 'relative', width: '100%', height: '100%', ...style }}>

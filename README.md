@@ -69,6 +69,17 @@ npm run render:cup-still
 
 (needs Google Chrome; no extra packages.)
 
+### 3D lighting (baked)
+
+The cup and the V60 film share one "room" lighting map. Building it in the browser meant compiling several big
+shaders at once (about a second's freeze on a phone), so it is made once ahead of time and loaded from
+`public/lighting/room-light.bin` (~215 KB). It is exactly what three.js's `PMREMGenerator.fromScene(new RoomEnvironment(), 0.04)`
+makes. If the file can't be loaded, both scenes build it the old way. Re-make it after a three.js upgrade or a lighting change:
+
+```
+npm run bake:lighting
+```
+
 ### Our corner 3D pour
 
 The "our corner" roast stage plays `public/models/stay_pour_animated_v6.glb` (copy in `content/home.ts` → `ourCorner.pour`,
