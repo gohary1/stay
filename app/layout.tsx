@@ -10,20 +10,22 @@ import "./globals.css"
 
 // All fonts are self-hosted from app/fonts (licences alongside). Nothing is fetched from Google.
 
-/** Sour Gummy — headings / display only (variable: wght 100–900, wdth 100–125) */
+/** Sour Gummy — headings / display only (variable, trimmed to what the site uses: wght 400–900, wdth 100–112;
+ *  scripts/trim-fonts.py, full font in design/fonts-full) */
 const sourGummy = localFont({
   src: "./fonts/SourGummy-Variable.woff2",
   variable: "--font-sour-gummy",
-  weight: "100 900",
+  weight: "400 900",
   display: "swap",
   fallback: ["ui-rounded", "system-ui", "sans-serif"],
 })
 
-/** DM Sans — body text and UI (variable: wght 100–1000, opsz 9–40) */
+/** DM Sans — body text and UI (variable, trimmed to what the site uses: wght 400–700, opsz 9–40;
+ *  scripts/trim-fonts.py, full font in design/fonts-full) */
 const dmSans = localFont({
   src: "./fonts/DMSans-Variable.woff2",
   variable: "--font-dm-sans",
-  weight: "100 1000",
+  weight: "400 700",
   display: "swap",
   fallback: ["system-ui", "sans-serif"],
 })
