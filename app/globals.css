@@ -1529,3 +1529,22 @@ html.lenis body {
     transform: translateX(-50%);
   }
 }
+
+/* ------------------------------------------------------------------
+   Reveal (components/motion/Reveal.tsx): a soft fade + rise, once, when a block scrolls into view.
+   Hidden only when scripts run and motion is allowed: without JavaScript, or with reduced motion,
+   the content simply shows. Per-block distance / duration / easing / delay via the --reveal-* variables.
+------------------------------------------------------------------- */
+@layer components {
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    [data-reveal] {
+      transition:
+        opacity var(--reveal-dur, 0.7s) var(--reveal-ease, cubic-bezier(0.22, 1, 0.36, 1)) var(--reveal-delay, 0s),
+        transform var(--reveal-dur, 0.7s) var(--reveal-ease, cubic-bezier(0.22, 1, 0.36, 1)) var(--reveal-delay, 0s);
+    }
+    [data-reveal]:not(.is-in) {
+      opacity: 0;
+      transform: translateY(var(--reveal-y, 24px));
+    }
+  }
+}
