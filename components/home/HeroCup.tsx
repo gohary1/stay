@@ -6,10 +6,15 @@ import { hero } from "@/content/home"
 import { heroCupLook, heroTuningDefaults, type CupLook } from "./hero-tuning"
 import { cupEntranceAt, cupEntranceDefaults, playCupEntrance, type CupEntranceTuning } from "./cup-entrance"
 import { wants3D } from "@/components/three/device-gate"
+import type { App } from "@/components/three/StayCup"
 
 // three.js only runs in the browser — load it after the page, so the headline shows instantly
 // (through components/three/scenes.ts, which the V60 film shares: one copy of three.js for both)
 const StayCup = dynamic(() => import("@/components/three/scenes").then((m) => m.StayCup), { ssr: false })
+
+// ?debug=1 only: the corner label (still / 3D, pixel ratio, fps). Loaded only then, so it never ships to visitors' screens
+const CupDebug = dynamic(() => import("./CupDebug").then((m) => m.CupDebug), { ssr: false })
+const debugOn = () => new URLSearchParams(window.location.search).get("debug") === "1"
 
 // DEV ONLY: the hero's groups for the shared tuning panel (/?tune, see components/dev/DevTune.tsx).
 // In a production build this is `null` and the import is dropped, so none of it ships.
@@ -54,6 +59,8 @@ export function HeroCup() {
   const [override, setOverride] = useState<CupLook | null>(null)
   const cup: CupLook | null = override ?? (loadLook ? (JSON.parse(loadLook) as CupLook) : null)
   const mode = useSyncExternalStore(noSubscribe, cupModeAtLoad, () => "")
+  const debug = useSyncExternalStore(noSubscribe, debugOn, () => false)
+  const liveApp = useRef<App | null>(null)
   // the 3D starts once the preloader has lifted (setting it up blocks the page for ~1 s, which would stop the
   // preloader from finishing in time); phones / tablets also wait for the page to finish loading
   const [later, setLater] = useState(false)
@@ -217,7 +224,8 @@ export function HeroCup() {
             iceReaction={cup.iceReaction}
             tiltStrength={cup.tiltStrength}
             autoReturn={cup.autoReturn}
-            onReady={() => {
+            onReady={(app) => {
+              liveApp.current = app
               // fade in once the first frame is on screen (two frames later)
               requestAnimationFrame(() => requestAnimationFrame(() => setLive(true)))
             }}
@@ -226,6 +234,8 @@ export function HeroCup() {
           </div>
         )}
       </div>
+
+      {debug && <CupDebug app={liveApp} mode={mode} />}
 
       <p className="hero-sticker" data-anim="hero-sticker">
         {sticker}

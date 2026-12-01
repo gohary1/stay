@@ -21,13 +21,13 @@ type Props = {
   tilt?: boolean;                  // phones: cup leans with the phone (default true)
   tiltStrength?: number;           // 1 = leans as much as the phone (default 0.7)
   tiltLabel?: string;              // text on the iPhone tilt button
-  onReady?: () => void;            // called once the cup has loaded (use it for an entrance animation)
+  onReady?: (app: App) => void;    // called once the cup has loaded (use it for an entrance animation); app.stats() = pixel ratio + fps
   className?: string;
   style?: React.CSSProperties;
   tiltButtonClassName?: string;    // style the iPhone tilt button your own way
 };
 
-type App = ReturnType<typeof createStayCup> & { enableTilt: () => Promise<boolean> };
+export type App = ReturnType<typeof createStayCup> & { enableTilt: () => Promise<boolean> };
 
 export default function StayCup({
   src = '/models/stay_cup_animated.glb',
@@ -57,7 +57,7 @@ export default function StayCup({
     if (!box.current) return;
     app.current = createStayCup(box.current, src, {
       background, autoReturn, coffeeBrightness, exposure, iceReaction, tilt, tiltStrength, lighting,
-      onReady: () => ready.current?.(),
+      onReady: () => { if (app.current) ready.current?.(app.current); },
       onTiltNeedsTap: () => setAskTilt(true),        // only happens on iPhone / iPad
     }) as App;
     return () => { app.current?.dispose(); app.current = null; setAskTilt(false); };
