@@ -101,6 +101,7 @@ export function createHouseDrawing(els: HouseEls, initial: HouseSets) {
   let snap = true // the first frame (and after a jump / coming back on screen) shows the right state at once
   let raf = 0
   let visible = false
+  let stillFrames = 0 // frames in a row where nothing changed: after a few, the loop rests until the next scroll
   let fontsReady = false
   let destroyed = false
   // last written values, so a frame only touches what changed
@@ -275,6 +276,7 @@ export function createHouseDrawing(els: HouseEls, initial: HouseSets) {
     const headTop = heading?.getBoundingClientRect().top ?? 0
     // a big jump in one frame (a #link, the nav curtain): show where we landed, don't draw it on
     if (lastScroll >= 0 && Math.abs(sy - lastScroll) > vh * 1.5) snap = true
+    const scrolled = sy !== lastScroll
     lastScroll = sy
 
     // 0 when the house's top is at houseStart of the screen, 1 when its middle is at houseEnd
@@ -326,15 +328,25 @@ export function createHouseDrawing(els: HouseEls, initial: HouseSets) {
       }
     }
 
-    if (visible) raf = requestAnimationFrame(frame)
+    // everything here follows the scroll position: once the page is still and the drawing has caught up,
+    // stop asking for frames (it measured 3 boxes every frame before, even with nothing moving).
+    // Any scroll / resize / jump starts it again (wake below).
+    stillFrames = !scrolled && shown === target ? stillFrames + 1 : 0
+    if (visible && stillFrames < 5) raf = requestAnimationFrame(frame)
   }
 
   function loop() {
+    stillFrames = 0
     if (!raf && built && !destroyed) {
       lastNow = performance.now()
       raf = requestAnimationFrame(frame)
     }
   }
+  const wake = () => {
+    if (visible) loop()
+  }
+  window.addEventListener("scroll", wake, { passive: true })
+  window.addEventListener("resize", wake, { passive: true })
 
   // pause while the whole area is off screen; coming back, show the right state straight away
   const io = new IntersectionObserver(
@@ -364,7 +376,10 @@ export function createHouseDrawing(els: HouseEls, initial: HouseSets) {
   })
   ro.observe(root)
 
-  const onJump = () => (snap = true)
+  const onJump = () => {
+    snap = true
+    wake()
+  }
   window.addEventListener("stay:jump", onJump)
   const onMotion = () => {
     lastWords = lastLetters = -1
@@ -409,6 +424,8 @@ export function createHouseDrawing(els: HouseEls, initial: HouseSets) {
       io.disconnect()
       ro.disconnect()
       window.removeEventListener("stay:jump", onJump)
+      window.removeEventListener("scroll", wake)
+      window.removeEventListener("resize", wake)
       mq.removeEventListener("change", onMotion)
       root.classList.remove("house-ready")
       for (const w of words) w.style.opacity = ""
