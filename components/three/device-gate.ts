@@ -1,5 +1,5 @@
 /**
- * Does this device get the live 3D (the hero cup and the V60 film)? One rule for both.
+ * Does this device get the live 3D hero cup? (The V60 film always loads its 3D.)
  *
  * Mouse devices (desktop, laptop): always. Touch-first devices (phones, tablets): yes, unless one of these
  * says "go easy". Each is read only if the browser has it (Safari has none of the first three and reports
@@ -9,7 +9,7 @@
  *   Chrome also calls a weak 4G signal "3g")
  * - under 4 GB of memory (Chrome rounds down: a 3 GB phone reports 2)
  * - under 4 processor cores
- * Devices that fail keep the still images (hero cup still, the film's five stills).
+ * Devices that fail keep the hero cup's still image.
  */
 type Nav = Navigator & { connection?: { saveData?: boolean; effectiveType?: string }; deviceMemory?: number }
 

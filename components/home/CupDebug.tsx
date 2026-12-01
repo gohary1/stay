@@ -16,12 +16,11 @@ export function CupDebug({ app, mode }: { app: RefObject<App | null>; mode: stri
   useEffect(() => {
     const tick = () => {
       const a = app.current
-      const film = stillReason() ? "film: stills" : "film: 3D"
       if (a) {
         const s = a.stats()
-        setText(`3D · ${s.pixelRatio.toFixed(2)}x (max ${s.maxPixelRatio}x) · ${Math.round(s.fps)} fps · ${film}`)
-      } else if (mode === "still") setText(`still (${stillReason() ?? "?"}) · ${film}`)
-      else setText(`still · 3D loading · ${film}`)
+        setText(`3D · ${s.pixelRatio.toFixed(2)}x (max ${s.maxPixelRatio}x) · ${Math.round(s.fps)} fps`)
+      } else if (mode === "still") setText(`still (${stillReason() ?? "?"})`)
+      else setText(`still · 3D loading`)
     }
     tick()
     const id = window.setInterval(tick, 500)

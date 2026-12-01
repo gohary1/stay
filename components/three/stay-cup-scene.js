@@ -104,12 +104,13 @@ function ignoreSideFlips(m) {
 }
 
 // Unpacking the meshopt-compressed models happens in two background workers instead of on the page's main thread
-// (once per page; shared by the cup and the V60 film). Needs worker-src blob: in a Content Security Policy.
+// (once per page). Needs worker-src blob: in a Content Security Policy.
 let meshoptWorkers = false;
 export function startMeshoptWorkers() {
   if (meshoptWorkers || typeof Worker === 'undefined' || !MeshoptDecoder.useWorkers) return;
   meshoptWorkers = true;
-  try { MeshoptDecoder.useWorkers(2); } catch (_) { /* falls back to the main thread */ }
+  const startWorkers = MeshoptDecoder.useWorkers;   // (three.js's name, not a React hook)
+  try { startWorkers.call(MeshoptDecoder, 2); } catch (_) { /* falls back to the main thread */ }
 }
 
 // The baked lighting (scripts/bake-lighting.mjs): exactly what new PMREMGenerator(renderer).fromScene(new
