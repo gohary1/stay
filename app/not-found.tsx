@@ -1,7 +1,6 @@
 import type { Metadata } from "next"
 import { site } from "@/content/site"
 import { Nav } from "@/components/layout/Nav"
-import { Footer } from "@/components/layout/Footer"
 import { Container } from "@/components/ui/Container"
 import { Button } from "@/components/ui/Button"
 import { Heading, Label } from "@/components/ui/Typography"
@@ -17,13 +16,15 @@ export const metadata: Metadata = {
  * Any address that doesn't exist lands here (with a real 404 status).
  * Next adds <meta name="robots" content="noindex"> to this page; the preloader's head script
  * sees it and skips the preloader (components/layout/preloader-engine.ts).
+ * Keep it light, no <Footer>: Next embeds this page in every page's data (so it can show
+ * "not found" instantly), and the footer's hand-drawn SVGs added ~57 KB to every page.
  */
 export default function NotFound() {
   return (
     <>
       <Nav />
       <main>
-        <section className="flex min-h-[70svh] items-center py-24 text-center sm:py-32">
+        <section className="flex min-h-[80svh] items-center py-24 text-center sm:py-32">
           <Container>
             <CupIcon className="pointer-events-none mx-auto size-14 text-roast" />
             <Label className="mt-6 text-roast/70">{t.label}</Label>
@@ -40,7 +41,6 @@ export default function NotFound() {
           </Container>
         </section>
       </main>
-      <Footer />
     </>
   )
 }
