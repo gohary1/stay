@@ -162,25 +162,36 @@ export async function loadBakedLighting(renderer, url) {
 // and not during a grace period (e.g. the first second after the scene appears). Under minFps over 2 s: one step
 // down (3, 2.5, 2, 1.75, 1.5, 1.25, 1). 4 s at minFps or better: one step back up, unless that step failed
 // recently (it waits 10 s, then 20 s, 40 s… after each failure, so it doesn't flip back and forth).
+// A step down has to help: if the next 2 s aren't at least 10% faster, the slowness isn't the pixels (it's the
+// processor), so it goes back up and doesn't try stepping down again for 30 s (sharpness kept for nothing lost).
 export function adaptivePixelRatio(renderer, { max = 3, minFps = 50, enabled = true } = {}) {
   const top = Math.max(0.5, Math.min(window.devicePixelRatio || 1, max));
   const steps = [top, ...[2.5, 2, 1.75, 1.5, 1.25, 1].filter((r) => r < top - 0.01)];
   let at = 0, last = 0;
-  const f = { frames: 0, since: 0, okSince: 0, wait: new Map(), blockedUntil: new Map(), graceUntil: 0, count: 0, countSince: 0, now: 0 };
+  const f = { frames: 0, since: 0, okSince: 0, wait: new Map(), blockedUntil: new Map(), graceUntil: 0, count: 0, countSince: 0, now: 0,
+    rateBefore: 0, judging: false, noDownUntil: 0 };
   renderer.setPixelRatio(top);
   const restart = (now) => { f.frames = 0; f.since = now; f.okSince = now; };
   const setStep = (i, now) => { at = i; renderer.setPixelRatio(steps[i]); restart(now); };
   function adapt(now, full, gap) {
     if (!enabled || steps.length < 2) return;
-    if (!full || gap > 250 || now < f.graceUntil) return restart(now);
+    // (a gap over 5 s = the tab was hidden; the scene's own pauses call pause() — anything else is a slow frame)
+    if (!full || gap > 5000 || now < f.graceUntil) return restart(now);
     f.frames++;
     const span = now - f.since;
     if (span < 2000) return;
-    if ((f.frames * 1000) / span < minFps) {
+    const rate = (f.frames * 1000) / span;
+    if (f.judging) {                                          // the first 2 s after a step down: did it help?
+      f.judging = false;
+      if (rate < f.rateBefore * 1.1) { setStep(at - 1, now); f.noDownUntil = now + 30000; return; }
+    }
+    if (rate < minFps) {
+      if (now < f.noDownUntil) return restart(now);           // stepping down didn't help recently
       if (at < steps.length - 1) {
         const w = f.wait.get(at) || 10000;                    // this step failed: wait longer before trying it again
         f.blockedUntil.set(at, now + w); f.wait.set(at, w * 2);
         setStep(at + 1, now);
+        f.rateBefore = rate; f.judging = true;
       } else restart(now);
     } else {
       f.frames = 0; f.since = now;                            // next 2 s window
@@ -189,6 +200,8 @@ export function adaptivePixelRatio(renderer, { max = 3, minFps = 50, enabled = t
   }
   return {
     top,
+    /** the scene stops drawing for a while (e.g. scrolled off screen): the gap until the next frame doesn't count */
+    pause() { last = 0; },
     /** ignore frames for the next ms (the first frames after a scene appears are slow for other reasons) */
     grace(ms) { f.graceUntil = performance.now() + ms; },
     /** after each drawn frame; full = drawn at full rate (not a deliberately slowed one) */
@@ -750,7 +763,7 @@ export function createStayCup(container, url, opts = {}) {
   let io = null;
   if (o.pauseOffscreen && typeof IntersectionObserver !== 'undefined') {
     io = new IntersectionObserver(([en]) => {
-      if (en.isIntersecting) { if (timer) timer.reset && timer.reset(); else clock.getDelta(); renderer.setAnimationLoop(loop); }
+      if (en.isIntersecting) { if (timer) timer.reset && timer.reset(); else clock.getDelta(); ratio.pause(); renderer.setAnimationLoop(loop); }
       else renderer.setAnimationLoop(null);
     });
     io.observe(container);

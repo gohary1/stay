@@ -1,7 +1,7 @@
 // Shared by the render scripts (render-cup-still.mjs, bake-lighting.mjs): a tiny static server for the repo
 // (so a page can import three.js, the cup scene and the model straight from the files) and a headless Chrome
 // driven over the DevTools protocol. No extra packages: plain Node + Chrome.
-// Needs Google Chrome installed (set CHROME_PATH if it isn't in the default Windows place).
+// Needs Google Chrome installed (set CHROME_PATH if it isn't in the default Windows place; CHROME_FLAGS adds flags).
 
 import { spawn } from "node:child_process"
 import fs from "node:fs"
@@ -21,7 +21,7 @@ export async function launch() {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "stay-render-"))
   const port = 9400 + Math.floor(Math.random() * 400)
   const proc = spawn(chrome, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--no-first-run",
-    "--ignore-gpu-blocklist", "--enable-gpu", "about:blank"], { stdio: "ignore" })
+    "--ignore-gpu-blocklist", "--enable-gpu", ...(process.env.CHROME_FLAGS ? process.env.CHROME_FLAGS.split(" ") : []), "about:blank"], { stdio: "ignore" })
   let target
   for (let i = 0; i < 75 && !target; i++) {
     try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === "page") } catch {}
