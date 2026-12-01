@@ -263,9 +263,13 @@ export function createStayCup(container, url, opts = {}) {
   capMat.clippingPlanes = [clip];
 
   let disposed = false;
-  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(url, (gltf) => {
+  // setting the model up is split into short steps with a break between them (a phone stays responsive);
+  // the cup stays hidden until all of it is done
+  const pause = () => new Promise((r) => setTimeout(r, 0));
+  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(url, async (gltf) => {
     if (disposed) return;
-    const model = gltf.scene; model.position.set(0, -0.075, 0); pivot.add(model);
+    const model = gltf.scene; model.position.set(0, -0.075, 0);
+    pivot.visible = false; pivot.add(model);
     model.traverse((m) => {
       if (!m.isMesh) return;
       m.frustumCulled = false;
@@ -315,6 +319,7 @@ export function createStayCup(container, url, opts = {}) {
       state.cap = new THREE.Mesh(gCap, capMat); state.cap.frustumCulled = false; state.coffee.parent.add(state.cap);
       state.cap.position.copy(state.coffee.position); state.cap.quaternion.copy(state.coffee.quaternion); state.cap.scale.copy(state.coffee.scale);
     }
+    await pause(); if (disposed) return;
     state.topper = model.getObjectByName('StayCup_Topper');
     if (state.topper) state.topperY0 = state.topper.position.y;
     for (let k = 1; k <= 8; k++) {
@@ -324,8 +329,10 @@ export function createStayCup(container, url, opts = {}) {
                     off: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), hull: hullPoints(n.geometry) };
       (ice.top ? state.topIce : state.wallIce).push(ice);
     }
+    await pause(); if (disposed) return;
     state.mixer = new THREE.AnimationMixer(model);
     for (const clip of gltf.animations) {
+      await pause(); if (disposed) return;      // binding a clip to the model's parts is the slow bit: one clip per step
       const a = state.mixer.clipAction(clip);
       if (clip.name === 'IceIdle') {            // wall ice keeps its idle drift; floating ice is driven by the surface below
         clip.tracks = clip.tracks.filter((t) => !/StayCup_Ice_0[1-3]/.test(t.name));
@@ -333,12 +340,11 @@ export function createStayCup(container, url, opts = {}) {
       a.play();
     }
     // let the graphics card prepare the cup's materials in the background first (no page freeze), then show it
-    pivot.visible = false;
     // the scene clock restarts at 0 when the cup appears, so its first frame is always the same pose
     // (the ice's idle wobble follows this clock; the hero's still image is rendered at time 0)
     const show = () => { if (disposed) return; pivot.visible = true; state.time = 0; state.ready = true; fps.shownAt = performance.now(); if (o.onReady) o.onReady(); };
     // (the shaders depend on the lighting, so it has to be in place first)
-    lightReady.then(() => {
+    lightReady.then(pause).then(() => {
       if (disposed) return;
       if (renderer.compileAsync) warmUp(model).then(show, show);
       else show();
