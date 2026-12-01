@@ -6,6 +6,9 @@
 // - Flick and let go: the cup keeps turning, slows down, then eases back upright (fling).
 // - Desktop: the cup leans and turns a little towards the mouse, wherever it is on the page (mouseLean).
 // - Quick start: the coffee level table is pre-computed, and every shader is prepared in the background before the cup shows.
+// - Light when idle: once everything has settled it draws 30 frames a second (full rate again on any input), skips the
+//   floating-ice check while upright, checks only ~135 outer points per ice cube, and doesn't re-check the
+//   see-through materials' settings every frame.
 // This copy (stay. repo) is the master: after changing it, copy it to F:\blender\stay_cup\web\.
 //
 // usage:  const app = createStayCup(containerElement, '/models/stay_cup_animated.glb', { background: '#FCFCE4' });
@@ -56,6 +59,42 @@ function buildLevelTable() { return LEVEL_TABLE; }
 function levelFor(table, theta) {           // theta: angle between liquid "up" and cup axis
   const f = Math.min(180, Math.max(0, (theta * 180) / Math.PI)), i = Math.floor(f), t = f - i;
   return table[i] * (1 - t) + table[Math.min(180, i + 1)] * t;
+}
+
+// The outer points of an ice cube, picked once when the model loads: for 1024 evenly spread directions, the vertex
+// that sticks out furthest that way (points on its convex hull). "Keep the ice inside the cup" only needs the
+// outermost points, so it checks these (~135 per cube) instead of all 726 vertices every frame.
+// Measured against all vertices over 1,500 random turns: never more than 0.08 mm off (a 17.7 mm cube).
+function hullPoints(geometry, dirs = 1024) {
+  const pos = geometry.attributes.position, n = pos.count, P = new Float32Array(n * 3), picked = new Set();
+  for (let i = 0; i < n; i++) { P[i * 3] = pos.getX(i); P[i * 3 + 1] = pos.getY(i); P[i * 3 + 2] = pos.getZ(i); }   // plain numbers: fast loop below
+  for (let k = 0; k < dirs; k++) {
+    const y = 1 - (2 * (k + 0.5)) / dirs, r = Math.sqrt(1 - y * y), a = k * Math.PI * (3 - Math.sqrt(5));   // Fibonacci sphere
+    const dx = Math.cos(a) * r, dz = Math.sin(a) * r;
+    let best = 0, bestDot = -Infinity;
+    for (let i = 0, j = 0; i < n; i++, j += 3) { const dot = P[j] * dx + P[j + 1] * y + P[j + 2] * dz; if (dot > bestDot) { bestDot = dot; best = i; } }
+    picked.add(best);
+  }
+  const out = new Float32Array(picked.size * 3); let j = 0;
+  for (const i of picked) { out[j++] = P[i * 3]; out[j++] = P[i * 3 + 1]; out[j++] = P[i * 3 + 2]; }
+  return out;
+}
+
+// three.js draws a double-sided see-through material (the cup, lid, straw) by flipping it to back-side and back
+// every frame, and each flip marks it "changed", so it re-checks all of that material's settings twice a frame.
+// The flip only changes which faces are culled (read fresh each draw); the shader is the same, because a
+// double-sided shader already turns its normals round on back faces. So those two flips don't count as changes.
+function ignoreSideFlips(m) {
+  let side = m.side;
+  Object.defineProperty(m, 'needsUpdate', {
+    configurable: true,
+    set(v) {
+      if (v !== true) return;
+      const flip = (side === THREE.DoubleSide && m.side === THREE.BackSide) || (side === THREE.BackSide && m.side === THREE.DoubleSide);
+      side = m.side;
+      if (!flip) m.version++;
+    },
+  });
 }
 
 export function createStayCup(container, url, opts = {}) {
@@ -109,6 +148,7 @@ export function createStayCup(container, url, opts = {}) {
     q: new THREE.Quaternion(), qShown: new THREE.Quaternion(), qTilt: new THREE.Quaternion(), qMouse: new THREE.Quaternion(), tiltOn: false,
     flingV: new THREE.Vector2(), mouse: new THREE.Vector2(), mouseCur: new THREE.Vector2(), qVel: new THREE.Vector3(), lastQ: new THREE.Quaternion(), omega: new THREE.Vector3(),
     slosh: new THREE.Vector2(), sloshV: new THREE.Vector2(), lastInput: -1e9, hovering: false, spin: 0, time: 0, wallIce: [], omegaL: new THREE.Vector3(), prevOmegaL: new THREE.Vector3(),
+    calm: 0, idle: false,                   // idle = nothing has moved for a moment (see the end of step)
   };
 
   // cap: draws the coffee surface where the cut opens the coffee (inside faces), placed exactly on the plane
@@ -168,6 +208,7 @@ export function createStayCup(container, url, opts = {}) {
       if (m.material?.name === 'Web_Coffee') state.coffee = m;
       // lighten the coffee (and the bubbles sitting on it) without touching the cup, logo or ice
       if (/Web_Coffee|Web_Bubble/.test(m.material?.name || '')) m.material.color.multiplyScalar(o.coffeeBrightness);
+      if (m.material?.transmission > 0 && m.material.side === THREE.DoubleSide) ignoreSideFlips(m.material);
     });
     // drop the coffee's own flat top: the cap draws the surface from now on (so it can tilt)
     if (state.coffee) {
@@ -213,7 +254,7 @@ export function createStayCup(container, url, opts = {}) {
       const n = model.getObjectByName(`StayCup_Ice_0${k}`);
       if (!n) continue;
       const ice = { node: n, rest: n.position.clone(), restQ: n.quaternion.clone(), ph: k * 2.1, top: k <= 3,
-                    off: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion() };
+                    off: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), hull: hullPoints(n.geometry) };
       (ice.top ? state.topIce : state.wallIce).push(ice);
     }
     state.mixer = new THREE.AnimationMixer(model);
@@ -296,7 +337,7 @@ export function createStayCup(container, url, opts = {}) {
   // fling: remember the drag speed (px per second), and keep turning with it after the pointer is released
   const dragV = new THREE.Vector2(); let lastMoveT = 0;
   const onDown = (e) => {
-    dragging = true; px = e.clientX; py = e.clientY; dragV.set(0, 0); state.flingV.set(0, 0); lastMoveT = performance.now();
+    wake(); dragging = true; px = e.clientX; py = e.clientY; dragV.set(0, 0); state.flingV.set(0, 0); lastMoveT = performance.now();
     el.setPointerCapture(e.pointerId); el.style.cursor = 'grabbing';
   };
   const onMove = (e) => {
@@ -316,6 +357,7 @@ export function createStayCup(container, url, opts = {}) {
     && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const onWinMove = (e) => {
     if (e.pointerType !== 'mouse') return;
+    if (state.idle) wake();
     const r = el.getBoundingClientRect();
     state.mouse.set(
       THREE.MathUtils.clamp((e.clientX - (r.left + r.width / 2)) / (window.innerWidth / 2), -1, 1),
@@ -323,7 +365,7 @@ export function createStayCup(container, url, opts = {}) {
     );
   };
   const onWinLeave = () => state.mouse.set(0, 0);
-  const onEnter = () => (state.hovering = true), onLeave = () => (state.hovering = false);
+  const onEnter = () => { state.hovering = true; wake(); }, onLeave = () => { state.hovering = false; wake(); };
   el.addEventListener('pointerdown', onDown); el.addEventListener('pointermove', onMove);
   el.addEventListener('pointerup', onUp); el.addEventListener('pointercancel', onUp);
   el.addEventListener('pointerenter', onEnter); el.addEventListener('pointerleave', onLeave);
@@ -500,11 +542,11 @@ export function createStayCup(container, url, opts = {}) {
     // ---- keep every part of every cube inside the cup (corners too, while it swings and tumbles) ----
     const vtx = new THREE.Vector3();
     const keepInside = (ice) => {
-      const n = ice.node, pos = n.geometry.attributes.position;
+      const n = ice.node, h = ice.hull;
       for (let pass = 0; pass < 3; pass++) {
         let excess = 0, yTop = -1, yBot = 1;
-        for (let i = 0; i < pos.count; i += 2) {
-          vtx.fromBufferAttribute(pos, i).applyQuaternion(n.quaternion).add(n.position);
+        for (let i = 0; i < h.length; i += 3) {
+          vtx.set(h[i], h[i + 1], h[i + 2]).applyQuaternion(n.quaternion).add(n.position);
           const lim = ice.top ? innerR(vtx.y) - 0.0008 : wallR(vtx.y) - 0.0001;    // floating ice stays off the wall; wall ice may press into the plastic but never through it
           excess = Math.max(excess, Math.hypot(vtx.x, vtx.z) - lim);
           yTop = Math.max(yTop, vtx.y); yBot = Math.min(yBot, vtx.y);
@@ -523,11 +565,11 @@ export function createStayCup(container, url, opts = {}) {
     // wall ice: hold it pressed to the wall at a steady depth (its outermost point always the same distance
     // inside the plastic), moved smoothly in or out, so it never dips behind the coffee or pokes through the cup
     const pressToWall = (ice) => {
-      const n = ice.node, pos = n.geometry.attributes.position;
+      const n = ice.node, h = ice.hull;
       for (let pass = 0; pass < 2; pass++) {
         let most = -1;
-        for (let i = 0; i < pos.count; i++) {
-          vtx.fromBufferAttribute(pos, i).applyQuaternion(n.quaternion).add(n.position);
+        for (let i = 0; i < h.length; i += 3) {
+          vtx.set(h[i], h[i + 1], h[i + 2]).applyQuaternion(n.quaternion).add(n.position);
           most = Math.max(most, Math.hypot(vtx.x, vtx.z) - (wallR(vtx.y) - 0.0003));
         }
         const rr = Math.hypot(n.position.x, n.position.z) || 1;
@@ -535,7 +577,10 @@ export function createStayCup(container, url, opts = {}) {
         n.position.x -= (n.position.x / rr) * shift; n.position.z -= (n.position.z / rr) * shift;
       }
     };
-    for (const ice of state.topIce) keepInside(ice);
+    // upright and settled: the floating ice's idle motion stays inside the cup, so its check isn't needed then.
+    // The wall ice always runs: it's what holds each cube against the plastic (it moves them up to ~1 mm at rest).
+    const upright = 2 * Math.acos(Math.min(1, Math.abs(state.qShown.w))) < 0.0175;   // within 1 degree
+    if (!(upright && state.idle)) for (const ice of state.topIce) keepInside(ice);
     for (const ice of state.wallIce) pressToWall(ice);
     // topper: spin in place on hover (eases in and out)
     if (state.topper) {
@@ -543,11 +588,27 @@ export function createStayCup(container, url, opts = {}) {
       state.spin += ((state.hovering ? o.topperSpin : 0) - state.spin) * e;
       state.topper.rotation.y += state.spin * dt;
     }
+    // settled? nothing dragged / flung / turning (drag, return, tilt, mouse lean), coffee and ice still, topper not spinning
+    let iceV = 0;
+    for (const ice of state.topIce) iceV = Math.max(iceV, ice.vel.lengthSq());
+    for (const ice of state.wallIce) iceV = Math.max(iceV, ice.vel.lengthSq());
+    const still = !dragging && state.flingV.lengthSq() === 0 && state.omega.lengthSq() < 0.0004 && iceV < 1e-6
+      && state.sloshV.lengthSq() < 1e-4 && state.slosh.lengthSq() < 1e-5 && Math.abs(state.spin) < 0.01;
+    state.calm = still ? state.calm + dt : 0;
+    state.idle = state.calm > 0.4;
   }
   function render() { capMat.uniforms.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); renderer.render(scene, camera); }
   // THREE.Timer exists in newer three.js; older versions use THREE.Clock
   const timer = THREE.Timer ? new THREE.Timer() : null, clock = timer ? null : new THREE.Clock();
+  // idle and settled: 30 frames a second is plenty. Full rate again on any input, and while the page
+  // animates the cup's box (the hero entrance sends "stay:cup-boost" with its length in ms).
+  let lastFrame = -1e9, fullUntil = 0;
+  const wake = (ms = 0) => { state.calm = 0; state.idle = false; fullUntil = Math.max(fullUntil, performance.now() + ms); };
+  const onBoost = (e) => wake(Number(e.detail) || 0);
+  window.addEventListener('stay:cup-boost', onBoost);
   const loop = (t) => {
+    if (state.idle && performance.now() > fullUntil && t - lastFrame < 1000 / 30 - 4) return;
+    lastFrame = t;
     let dt; if (timer) { timer.update(t); dt = timer.getDelta(); } else dt = clock.getDelta();
     step(Math.min(dt, 1 / 20)); render();
   };
@@ -566,6 +627,7 @@ export function createStayCup(container, url, opts = {}) {
     debug: () => ({ c: clip.constant, n: clip.normal.toArray(), table0: table[0], table90: table[90], table180: table[180] }),
     setRotation(q) { state.q.copy(q); state.lastQ.copy(state.qTilt).multiply(q); state.lastInput = state.time; },
     enableTilt, tiltNeedsTap: () => needsTap && !state.tiltOn,
+    boost: (ms) => wake(ms),                // full frame rate for the next ms (e.g. while the page animates the cup's box)
     dispose() {
       disposed = true;
       renderer.setAnimationLoop(null); ro.disconnect(); if (io) io.disconnect(); window.removeEventListener('deviceorientation', onOrient);
@@ -573,6 +635,7 @@ export function createStayCup(container, url, opts = {}) {
       el.removeEventListener('pointerup', onUp); el.removeEventListener('pointercancel', onUp);
       el.removeEventListener('pointerenter', onEnter); el.removeEventListener('pointerleave', onLeave);
       window.removeEventListener('pointermove', onWinMove); document.documentElement.removeEventListener('pointerleave', onWinLeave);
+      window.removeEventListener('stay:cup-boost', onBoost);
       renderer.dispose(); pmrem.dispose(); el.remove();
     },
   };

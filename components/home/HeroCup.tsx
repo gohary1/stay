@@ -49,11 +49,17 @@ export function HeroCup() {
     const el = canvas.current
     if (!el) return
     for (const a of el.getAnimations()) a.cancel()
+    // the cup draws at full frame rate while its box moves (it drops to 30 fps when idle: stay-cup-scene.js)
+    const boost = (ms: number) => window.dispatchEvent(new CustomEvent("stay:cup-boost", { detail: ms + 100 }))
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: "ease-out" })
+      boost(400)
       return
     }
-    playCupEntrance(el, cupEntranceAt(entrance.current, window.innerWidth), rate.current)
+    const anims = playCupEntrance(el, cupEntranceAt(entrance.current, window.innerWidth), rate.current)
+    // the flight (and fade), slowed by the dev panel's rate, plus the little squash after landing (320 ms)
+    const flight = Math.max(0, ...(anims ?? []).map((a) => (Number(a.effect?.getComputedTiming().endTime) || 0) / (a.playbackRate || 1)))
+    boost(flight ? flight + 320 / rate.current : 0)
   }, [])
 
   // dev + ?tune: hand the panel what it needs to drive the cup
