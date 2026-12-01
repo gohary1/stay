@@ -453,6 +453,18 @@
   .film-stills img {
     object-fit: cover;
   }
+  /* 3D devices: the stills bridge the wait, then fade out over the live film */
+  .film-stills {
+    transition: opacity 0.4s ease-out;
+  }
+  .film-stills[data-hidden] {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .film-stills {
+      transition: none;
+    }
+  }
   .film-status {
     position: absolute;
     inset: 0;

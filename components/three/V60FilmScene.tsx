@@ -5,7 +5,7 @@ import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js" // the GLB is meshopt-compressed
-import { adaptivePixelRatio, loadBakedLighting } from "./stay-cup-scene"
+import { adaptivePixelRatio, loadBakedLighting, startMeshoptWorkers } from "./stay-cup-scene"
 import {
   bezier,
   clamp01,
@@ -219,6 +219,7 @@ export default function V60FilmScene({
     let ready = false
     let disposed = false
     let lastP = still ? count - 1e-4 : 0
+    let prepOnly = false
 
     const frame = (p: number, dt: number) => {
       if (!ready || disposed) return
@@ -253,6 +254,7 @@ export default function V60FilmScene({
         drawBg(chf, s.glow, t)
         lastKey = k
       }
+      if (prepOnly) return // getting ready: background drawn, nothing rendered yet
       renderer.render(scene, camera)
     }
 
@@ -287,7 +289,9 @@ export default function V60FilmScene({
       })
 
     // ---------------------------------------------------------------- getting ready, a step at a time
-    // each step waits for a quiet moment (browser idle, no scrolling in the last 250 ms) unless `urgent`
+    // each step waits until nobody has scrolled for 250 ms (a step never lands in the middle of a swipe), and then
+    // for the browser's next idle moment, unless `urgent` (the section is close: no idle wait). Until the film is
+    // ready, V60Film shows its still images, so there is no need to rush.
     let lastScroll = 0
     const onScrollMark = () => {
       lastScroll = performance.now()
@@ -297,10 +301,12 @@ export default function V60FilmScene({
       new Promise<void>((resolve) => {
         const tryNow = () => {
           if (disposed) return
-          if (urgent.current) return resolve()
           if (performance.now() - lastScroll < 250) return void window.setTimeout(tryNow, 150)
-          if (typeof window.requestIdleCallback !== "function") return void window.setTimeout(resolve, 50)
-          window.requestIdleCallback(() => (urgent.current || performance.now() - lastScroll >= 250 ? resolve() : tryNow()), { timeout: 1500 })
+          // close: no idle wait, but still one step per frame (the screen updates between steps)
+          if (urgent.current)
+            return void requestAnimationFrame(() => window.setTimeout(() => (performance.now() - lastScroll >= 250 ? resolve() : tryNow()), 0))
+          if (typeof window.requestIdleCallback !== "function") return void window.setTimeout(tryNow, 50)
+          window.requestIdleCallback(() => (performance.now() - lastScroll >= 250 ? resolve() : tryNow()), { timeout: 1500 })
         }
         tryNow()
       })
@@ -317,6 +323,7 @@ export default function V60FilmScene({
         // 2. read the model (one block of work: three.js builds every node and mesh)
         await quietStep()
         if (disposed) return
+        startMeshoptWorkers() // unpacking the compressed model happens in background workers
         const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, src.slice(0, src.lastIndexOf("/") + 1))
         if (disposed) return
         // 3. set it up: add it, animations (binding each clip is its own step)
@@ -364,7 +371,11 @@ export default function V60FilmScene({
           renderer.setRenderTarget(null)
         }
         compile(meshes, null)
+        await quietStep() // (each of the three batches is its own step)
+        if (disposed) return
         compile(meshes, warmTarget)
+        await quietStep()
+        if (disposed) return
         for (const m of twoSidedGlass) m.side = THREE.BackSide
         compile(meshes.filter((mesh) => matsOf(mesh).some((m) => twoSidedGlass.has(m))), warmTarget)
         for (const m of twoSidedGlass) m.side = THREE.DoubleSide
@@ -383,11 +394,23 @@ export default function V60FilmScene({
           const check = () => (disposed || allReady() ? resolve() : window.setTimeout(check, 10))
           check()
         })
-        // 7. draw one frame now, while nobody is looking: the background words, its texture upload and the
-        //    glass's first off-screen pass happen here instead of when the visitor arrives
+        // 7. draw now, while nobody is looking, in three goes: the giant words onto their big canvas and that canvas
+        //    to the graphics card; then a frame of only the background (prepares its shader); then a full frame (the
+        //    glass's first off-screen pass). None of it happens when the visitor arrives.
         await quietStep()
         if (disposed) return
         ready = true
+        prepOnly = true
+        frame(lastP, 0)
+        prepOnly = false
+        renderer.initTexture(bgTex)
+        await quietStep()
+        if (disposed) return
+        model.visible = false
+        frame(lastP, 0)
+        await quietStep()
+        if (disposed) return
+        model.visible = true
         frame(lastP, 0)
         onReady({ frame })
       } catch {

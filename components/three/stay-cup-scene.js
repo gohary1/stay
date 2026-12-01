@@ -103,6 +103,15 @@ function ignoreSideFlips(m) {
   });
 }
 
+// Unpacking the meshopt-compressed models happens in two background workers instead of on the page's main thread
+// (once per page; shared by the cup and the V60 film). Needs worker-src blob: in a Content Security Policy.
+let meshoptWorkers = false;
+export function startMeshoptWorkers() {
+  if (meshoptWorkers || typeof Worker === 'undefined' || !MeshoptDecoder.useWorkers) return;
+  meshoptWorkers = true;
+  try { MeshoptDecoder.useWorkers(2); } catch (_) { /* falls back to the main thread */ }
+}
+
 // The baked lighting (scripts/bake-lighting.mjs): exactly what new PMREMGenerator(renderer).fromScene(new
 // RoomEnvironment(), 0.04) makes, stored compactly. Unpacking it on the graphics card takes one tiny shader.
 // Resolves with a render target whose .texture goes in scene.environment (dispose the target when done).
@@ -308,6 +317,7 @@ export function createStayCup(container, url, opts = {}) {
   // setting the model up is split into short steps with a break between them (a phone stays responsive);
   // the cup stays hidden until all of it is done
   const pause = () => new Promise((r) => setTimeout(r, 0));
+  startMeshoptWorkers();
   new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(url, async (gltf) => {
     if (disposed) return;
     const model = gltf.scene; model.position.set(0, -0.075, 0);

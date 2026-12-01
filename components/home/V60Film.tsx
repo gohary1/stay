@@ -116,6 +116,10 @@ export function V60Film() {
   const capable = useSyncExternalStore(noSubscribe, wants3D, () => true)
   const use3D = capable && !still
   const stillsRef = useRef<(HTMLImageElement | null)[]>([])
+  // the stills also bridge the wait on 3D devices: shown until the 3D film is ready, then faded out and removed
+  const [stillShown, setStillShown] = useState(false)
+  const [stillsGone, setStillsGone] = useState(false)
+  const stillsHidden = use3D && status === "ready"
 
   // getting ready before the visitor arrives:
   // - 3D: within ~3 screens the film starts preparing, one small step at a time at quiet moments (V60FilmScene);
@@ -404,10 +408,19 @@ export function V60Film() {
               onError={handleError}
             />
           )}
-          {/* no 3D here (weak device or reduced motion): the five shots as pictures, cross-faded by scroll
-              (reduced motion: only the wide "wait" shot) */}
-          {!use3D && near && (
-            <div className="film-stills">
+          {/* the five shots as pictures, cross-faded by scroll: always on devices without the 3D (reduced motion:
+              only the wide "wait" shot); on 3D devices only until the 3D is ready, then they fade out */}
+          {near && !stillsGone && (
+            <div
+              className="film-stills"
+              data-hidden={stillsHidden || undefined}
+              onTransitionEnd={() => {
+                if (stillsHidden) {
+                  stillsRef.current = []
+                  setStillsGone(true)
+                }
+              }}
+            >
               {Array.from({ length: SHOTS }, (_, i) =>
                 still && i !== SHOTS - 1 ? null : (
                   <picture key={i}>
@@ -420,14 +433,14 @@ export function V60Film() {
                       alt=""
                       decoding="async"
                       style={{ opacity: still || i === 0 ? 1 : 0 }}
-                      onLoad={i === (still ? SHOTS - 1 : 0) ? () => setStatus("ready") : undefined}
+                      onLoad={i === (still ? SHOTS - 1 : 0) ? () => setStillShown(true) : undefined}
                     />
                   </picture>
                 ),
               )}
             </div>
           )}
-          <p className="film-status" data-hidden={status === "ready" ? "" : undefined}>
+          <p className="film-status" data-hidden={status === "ready" || stillShown ? "" : undefined}>
             {status === "error" ? pour.error : pour.loading}
           </p>
           <p ref={stickerRef} className="film-sticker">
