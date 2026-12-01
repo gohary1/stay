@@ -6,6 +6,7 @@ import { hero } from "@/content/home"
 import { heroCupLook, heroTuningDefaults, type CupLook } from "./hero-tuning"
 import { cupEntranceAt, cupEntranceDefaults, playCupEntrance, type CupEntranceTuning } from "./cup-entrance"
 import { wants3D } from "@/components/three/device-gate"
+import { cupStillSets, cupStillSrcSet, cupStillUrl } from "./cup-stills"
 import type { App } from "@/components/three/StayCup"
 
 // three.js only runs in the browser — load it after the page, so the headline shows instantly
@@ -27,9 +28,10 @@ const cupLookAtLoad = () => JSON.stringify(heroCupLook(heroTuningDefaults, windo
  *  has loaded, on the first scroll / touch or ~3 s of quiet), "still" (still only); "" on the server */
 const cupModeAtLoad = () => (!wants3D() ? "still" : matchMedia("(pointer: coarse)").matches ? "3d-later" : "3d-now")
 
-/** the still images: rendered from the 3D scene by scripts/render-cup-still.mjs (same look per screen width) */
-const still = (look: string, a: number, b: number) =>
-  `/images/hero/cup-still-${look}-${a}.webp ${a}w, /images/hero/cup-still-${look}-${b}.webp ${b}w`
+/** the still images: rendered from the 3D scene by scripts/render-cup-still.mjs, one size per ~8% step, each as
+ *  sharp as the live cup draws at that size (components/home/cup-stills.ts; Hero.tsx preloads the same pick) */
+const stillSets = cupStillSets(heroTuningDefaults)
+const phoneStills = stillSets.find((s) => s.media === null)!
 
 /**
  * The stay. cup, standing in front of the hero headline: a still image first, then the live 3D cup.
@@ -249,16 +251,19 @@ export function HeroCup() {
       <div ref={canvas} className="hero-cup__canvas" data-shown={shown || undefined} data-live={live || undefined}>
         {/* the still: the 3D cup's first frame, per look (phone + tablet / laptop / big screen, like hero-tuning.ts) */}
         <picture className="hero-cup__still">
-          <source media="(min-width: 2000px)" srcSet={still("big", 768, 1536)} sizes="31vw" />
-          <source media="(min-width: 1024px)" srcSet={still("laptop", 480, 960)} sizes="31vw" />
+          {stillSets
+            .filter((s) => s.media)
+            .map((s) => (
+              <source key={s.look} media={s.media!} srcSet={cupStillSrcSet(s)} sizes={s.sizes} />
+            ))}
           {/* decorative (alt=""): the cup's description is the sr-only text above */}
           <img
             ref={stillImg}
-            src="/images/hero/cup-still-phone-480.webp"
-            srcSet={still("phone", 480, 960)}
-            sizes="(min-width: 768px) 39vw, 86vw"
-            width={960}
-            height={960}
+            src={cupStillUrl("phone", 560)}
+            srcSet={cupStillSrcSet(phoneStills)}
+            sizes={phoneStills.sizes}
+            width={1080}
+            height={1080}
             alt=""
             fetchPriority="high"
             decoding="async"

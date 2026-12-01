@@ -58,10 +58,16 @@ The hero shows `public/models/stay_cup_animated.glb` (path set in `content/home.
 
 The hero shows a still picture of the cup straight away (`public/images/hero/cup-still-*.webp`), then fades
 to the live 3D cup once it has loaded: desktop as soon as the preloader lifts, phones / tablets after the
-page has loaded and only on capable devices (not with data saver on, a 2g/3g connection, under 4 GB of
-memory or under 4 processor cores). Devices that skip the 3D keep the still.
-The stills are rendered from the real 3D scene, so they match its first frame. **Re-render them whenever
-the cup GLB, `stay-cup-scene.js` or the cup look in `components/home/hero-tuning.ts` change:**
+page has loaded, on the first scroll / touch or ~3 s of quiet, and only on capable devices (not with data
+saver on, a slow-2g/2g connection, under 4 GB of memory or under 4 processor cores; see
+`components/three/device-gate.ts`). Devices that skip the 3D keep the still. Add `?debug=1` to the address to
+see a corner label: still or 3D, the pixel ratio the cup draws at, and fps.
+
+The live cup draws at the screen's full pixel ratio (up to 3) and steps it down by itself if frames get slow.
+The stills are rendered from the real 3D scene at a ladder of exact pixel sizes (`components/home/cup-stills.ts`),
+each drawn the way the live cup draws that size, so the fade from still to live doesn't show.
+**Re-render them whenever the cup GLB, `stay-cup-scene.js`, the lighting or the cup look in
+`components/home/hero-tuning.ts` change:**
 
 ```
 npm run render:cup-still
