@@ -23,8 +23,8 @@ const noSubscribe = () => () => {}
 // the cup's look for this screen width, picked once when the page loads ("" on the server)
 const cupLookAtLoad = () => JSON.stringify(heroCupLook(heroTuningDefaults, window.innerWidth))
 
-/** "3d-now" (desktop: as soon as the preloader has lifted), "3d-later" (capable touch device: also waits for
- *  the page to finish loading), "still" (still only); "" on the server */
+/** "3d-now" (desktop: as soon as the preloader has lifted), "3d-later" (capable touch device: after the page
+ *  has loaded, on the first scroll / touch or ~3 s of quiet), "still" (still only); "" on the server */
 const cupModeAtLoad = () => (!wants3D() ? "still" : matchMedia("(pointer: coarse)").matches ? "3d-later" : "3d-now")
 
 /** the still images: rendered from the 3D scene by scripts/render-cup-still.mjs (same look per screen width) */
@@ -36,7 +36,8 @@ const still = (look: string, a: number, b: number) =>
  *
  * Still first: a picture of the cup's first 3D frame (scripts/render-cup-still.mjs) is in the page's HTML,
  * so it shows straight away and the entrance plays with it. The live cup then loads (desktop: as soon as the
- * preloader has lifted; phones / tablets: also after the page has loaded, and only on capable devices,
+ * preloader has lifted; phones / tablets: after the page has loaded, on the first scroll / touch or ~3 s of
+ * quiet, and only on capable devices,
  * see components/three/device-gate.ts) and, once it has
  * drawn its first frame, fades in on top of the still over 0.4 s (same box, same framing, so nothing moves);
  * then the still is hidden. Devices that don't get the 3D keep the still.
@@ -130,17 +131,69 @@ export function HeroCup() {
     }
   }, [])
 
-  // start the 3D: after the preloader (desktop), + after the page has loaded and the browser is idle (phones)
+  // start the 3D. Desktop: as soon as the preloader has lifted. Phones / tablets: after the page has loaded and
+  // the preloader has lifted, on whichever comes first:
+  //  - the first scroll or touch: setting the cup up holds the page for a moment, so it waits until the
+  //    scrolling pauses (300 ms) and doesn't land in the middle of a swipe
+  //  - about 3 s of quiet (a 3 s timer, then the browser's next idle moment, at most 2 s later)
+  // Either way, only while the hero is on screen (scrolled away: when it comes back).
   useEffect(() => {
     if (mode !== "3d-now" && mode !== "3d-later") return
     const root = document.documentElement
-    let idle = 0
+    const off: (() => void)[] = []
     let mo: MutationObserver | null = null
-    const go = () => setLater(true)
-    const next = () => {
-      if (mode === "3d-now") return go()
-      idle = typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(go, { timeout: 1500 }) : window.setTimeout(go, 200)
+    let started = false
+    const go = () => {
+      if (started) return
+      started = true
+      off.forEach((f) => f())
+      setLater(true)
     }
+    const startOnTouchDevice = () => {
+      const box = canvas.current
+      let onScreen = true
+      let pause = 0
+      let wanted = false
+      const tryGo = () => wanted && onScreen && go()
+      // hero on screen?
+      if (box && typeof IntersectionObserver === "function") {
+        const io = new IntersectionObserver(([en]) => {
+          onScreen = en.isIntersecting
+          tryGo()
+        })
+        io.observe(box)
+        off.push(() => io.disconnect())
+      }
+      // 1) first scroll / touch → once scrolling has paused for 300 ms
+      const settle = () => {
+        window.clearTimeout(pause)
+        pause = window.setTimeout(() => {
+          wanted = true
+          tryGo()
+        }, 300)
+      }
+      const opts = { passive: true, capture: true } as const
+      for (const ev of ["scroll", "touchstart", "touchmove", "wheel"] as const) window.addEventListener(ev, settle, opts)
+      off.push(() => {
+        for (const ev of ["scroll", "touchstart", "touchmove", "wheel"] as const) window.removeEventListener(ev, settle, opts)
+        window.clearTimeout(pause)
+      })
+      // 2) ~3 s of quiet
+      let idle = 0
+      const timer = window.setTimeout(() => {
+        const ready = () => {
+          wanted = true
+          tryGo()
+        }
+        idle = typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(ready, { timeout: 2000 }) : window.setTimeout(ready, 0)
+      }, 3000)
+      off.push(() => {
+        window.clearTimeout(timer)
+        if (typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idle)
+        window.clearTimeout(idle)
+      })
+    }
+    const next = () => (mode === "3d-now" ? go() : startOnTouchDevice())
     const afterPreloader = () => {
       if (!root.classList.contains("preloader-wait")) return next()
       mo = new MutationObserver(() => {
@@ -155,8 +208,7 @@ export function HeroCup() {
     return () => {
       window.removeEventListener("load", afterPreloader)
       mo?.disconnect()
-      if (typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idle)
-      window.clearTimeout(idle)
+      off.forEach((f) => f())
     }
   }, [mode])
   const load3D = later
