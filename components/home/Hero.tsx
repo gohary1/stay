@@ -50,6 +50,9 @@ export function Hero() {
           </Button>
         </div>
       </div>
+      {/* runs the moment the browser has read the hero: the preloader books the hero's entrance and the cup
+          at its 3 s deadline (components/layout/preloader-engine.ts → bookDeadline). Does nothing after that. */}
+      <script dangerouslySetInnerHTML={{ __html: "window.__stayHero&&window.__stayHero()" }} />
     </section>
   )
 }

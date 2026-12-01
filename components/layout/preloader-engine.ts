@@ -41,6 +41,8 @@ export type PreloaderOptions = {
   key: string
   minShow: number
   readyCap: number
+  /** hard limit: the curtain is fully up this many ms after the page was opened (navigation start) */
+  deadline: number
   /** repeat visits (files already cached): shorter waits and quicker motion */
   fast: { minShow: number; readyCap: number; speed: number }
   m: PreloaderMotion
@@ -56,12 +58,13 @@ export type PreloaderOptions = {
 /**
  * Runs in <head>, before the first paint. The preloader shows on every full page load:
  * - `preloader-on` (locks scrolling) and `preloader-wait` (holds the hero entrance until the
- *   "stay:preloader-done" event). A 4 s timer clears both, in case anything breaks.
+ *   "stay:preloader-done" event). A timer clears both at the deadline (3 s after the page was opened),
+ *   in case anything breaks.
  * - Seen before in this browser → also `preloader-fast` (files are cached, so the quick version plays).
  * - Not-found page (Next puts <meta name="robots" content="noindex"> in its head, above this script)
  *   → `preloader-skip` instead: no preloader, the 404 page shows straight away.
  */
-export function preloaderHead(key: string) {
+export function preloaderHead(key: string, deadline: number) {
   const d = document.documentElement
   if (document.querySelector('meta[name="robots"][content*="noindex"]')) {
     d.classList.add("preloader-skip")
@@ -79,7 +82,7 @@ export function preloaderHead(key: string) {
     go()
     d.classList.remove("preloader-on")
     document.getElementById("stay-site")?.removeAttribute("inert")
-  }, 4000)
+  }, Math.max(0, deadline - performance.now()) + 50)
 }
 
 /** Runs right after the overlay markup, so the letters start dropping on the first paint. */
@@ -107,15 +110,30 @@ export function preloaderEngine(o: PreloaderOptions) {
   const fast = d.classList.contains("preloader-fast")
   const m = o.m
   const slow = o.test ? o.test.slow : 1
-  const S = (fast ? o.fast.speed : 1) * slow
+  let S = (fast ? o.fast.speed : 1) * slow
   const T = (ms: number) => ms * S
-  const minShow = (fast ? o.fast.minShow : o.minShow) * slow
-  const readyCap = (fast ? o.fast.readyCap : o.readyCap) * slow
+  let minShow = (fast ? o.fast.minShow : o.minShow) * slow
+  let readyCap = (fast ? o.fast.readyCap : o.readyCap) * slow
   const n = (v: number) => Math.round(v * 10000) / 10000
 
   const t0 = performance.now()
   performance.mark("stay:preloader-start")
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches
+
+  // ---- the hard deadline: the curtain is fully up by o.deadline ms after the page was opened
+  // (performance.now() counts from then). On a slow connection this script itself only runs ~2 s in,
+  // so the whole show is squeezed to fit what's left, and the "stop waiting" moment comes early enough
+  // for the exit (dot + curtain) to finish in time. Dev panel replays (o.test) play at their own pace.
+  const hard = !o.test
+  const exitMs = () => T(reduce ? 300 : m.dotDuration + 90 + m.curtainDuration)
+  const left = hard ? o.deadline - t0 - 50 : Infinity
+  if (left < minShow + exitMs()) {
+    const k = Math.max(0.15, left / (minShow + exitMs()))
+    S *= k
+    minShow *= k
+  }
+  readyCap = Math.max(0, Math.min(readyCap, left - exitMs()))
+  minShow = Math.min(minShow, readyCap)
   const word = pre.querySelector(".preloader__word") as HTMLElement
   const Ls = Array.from(pre.querySelectorAll<HTMLElement>(".preloader__L"))
   const letters = Ls.slice(0, 4)
@@ -134,6 +152,24 @@ export function preloaderEngine(o: PreloaderOptions) {
   pre.style.setProperty("--pl-hop-stagger", `${m.hopStagger * slow}ms`)
   pre.style.setProperty("--pl-hop-h", `${m.hopHeight}%`)
   pre.style.setProperty("--pl-curve", `${m.curtainDepth}vh`)
+
+  // Backstop: a curtain lift booked now on the page's clock (which starts when the page was opened), to
+  // finish exactly at the deadline. The browser's compositor plays it on its own, so even if the page's
+  // JavaScript is busy (starting up, building the 3D) when the time comes, the curtain still goes up on time.
+  // If the normal exit starts earlier, it replaces this one.
+  const backD = T(reduce ? 300 : m.curtainDuration)
+  const backAt = o.deadline - backD
+  const backstop: Animation | null =
+    hard && pre.animate
+      ? pre.animate(reduce ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: "none" }, { transform: "translateY(-100%)" }], {
+          duration: backD,
+          easing: m.curtainEasing,
+          fill: "forwards",
+        })
+      : null
+  if (backstop) backstop.startTime = backAt // pinned: not "from the first frame", which can itself be late
+  /** is it already the backstop's time? (the normal exit can no longer finish by the deadline) */
+  const backstopStarted = () => !!backstop && performance.now() >= backAt
 
   let ended = false
   const site = () => document.getElementById(o.siteId)
@@ -165,8 +201,34 @@ export function preloaderEngine(o: PreloaderOptions) {
     if (!ended) site()?.setAttribute("inert", "")
   })
 
-  // the hero's cup says when it has loaded (components/home/HeroCup.tsx)
-  const cup = new Promise<void>((r) => addEventListener("stay:cup-ready", () => r(), { once: true }))
+  // The hero's entrance (headline rise + fades: CSS animations, held by html.preloader-wait) starts on the
+  // curtain's beat. Booked on the page clock too, at the deadline's beat, so the page is really there by
+  // the deadline even if JavaScript is busy then; the normal exit re-books it to its own (earlier) beat.
+  // The cup's box (normally shown by HeroCup's flight) gets a plain fade in place at that beat, which the
+  // normal exit cancels so the flight can play.
+  let cupReveal: Animation | null = null
+  const bookHero = (at: number) => {
+    for (const el of document.querySelectorAll<HTMLElement>('[data-anim="hero"] .hero-line > span, [data-anim="hero"] .hero-fade'))
+      for (const a of el.getAnimations()) if (a.playState !== "finished") a.startTime = at
+  }
+  let booked = false
+  /** books the hero + cup at the deadline's beat, once. Called by a tiny script right after the hero's HTML
+   *  (components/home/Hero.tsx: the page's own "document ready" can come late), or else at document ready,
+   *  or at the latest when the deadline's curtain takes over. */
+  const bookDeadline = () => {
+    if (!backstop || booked || (lifted && !backstopStarted())) return
+    const box = document.querySelector<HTMLElement>('[data-anim="hero-cup"] .hero-cup__canvas')
+    if (!box) return // hero not on this page (yet)
+    booked = true
+    const at = backAt + (reduce ? 0 : backD * 0.45)
+    bookHero(at)
+    cupReveal = box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: "ease-out", fill: "forwards" })
+    cupReveal.startTime = at
+  }
+  ;(window as unknown as { __stayHero?: () => void }).__stayHero = bookDeadline
+  domReady.then(bookDeadline)
+  let lifted = false
+
 
   quote.textContent = o.quotes[Math.floor(Math.random() * o.quotes.length)]
 
@@ -212,7 +274,6 @@ export function preloaderEngine(o: PreloaderOptions) {
         return Promise.all([
           document.fonts ? document.fonts.ready : null,
           ...imgs.map((img) => img.decode().catch(() => {})),
-          document.querySelector('[data-anim="hero-cup"]') ? cup : null,
         ])
       })
   Promise.race([Promise.all([loaded, wait(minShow)]), wait(readyCap)]).then(finish)
@@ -220,8 +281,12 @@ export function preloaderEngine(o: PreloaderOptions) {
   function finish() {
     performance.mark("stay:preloader-ready")
     clearTimeout(waitT)
+    // the deadline's curtain is already going up (this ran late): skip the rest of the show
+    if (backstopStarted()) return lift()
     barAnim.pause()
-    bar.animate([{ transform: getComputedStyle(bar).transform }, { transform: "scaleX(1)" }], {
+    // from where the line is now: its eased progress x 0.9 (no style read, which would force a layout)
+    const at = 0.9 * Number(barAnim.effect?.getComputedTiming().progress ?? 0)
+    bar.animate([{ transform: `scaleX(${n(at)})` }, { transform: "scaleX(1)" }], {
       duration: T(220),
       easing: "ease-out",
       fill: "forwards",
@@ -289,33 +354,56 @@ export function preloaderEngine(o: PreloaderOptions) {
   }
 
   function lift() {
+    if (lifted) return
+    lifted = true
     const D = T(reduce ? 300 : m.curtainDuration)
     const E = m.curtainEasing
     const opts: KeyframeAnimationOptions = { duration: D, easing: E, fill: "forwards" }
+    // every exit animation is pinned to "now" on the page clock, so a busy first frame can't delay it
+    const L = performance.now()
+    const pin = (a: Animation) => {
+      a.startTime = L
+      return a
+    }
     let exit: Animation
-    if (reduce) {
-      exit = pre.animate([{ opacity: 1 }, { opacity: 0 }], opts)
+    const late = backstopStarted()
+    if (late) {
+      // the deadline's curtain is already up (or going up): the hero and cup were booked with it
+      exit = backstop as Animation
+      d.classList.add("preloader-late")
+      bookDeadline() // if nothing booked it yet: the hero and cup appear now (their beat is already past)
     } else {
-      exit = pre.animate([{ transform: "none" }, { transform: "translateY(-100%)" }], opts)
-      // curved bottom edge: the flat sheet shrinks up while the half-ellipse under it grows,
-      // so the sides lift first, like the reference's border-radius 0 0 50% 50% / 0 0 14vh 14vh
-      // (the design's 14vh edge ↔ .865; deeper edge = the flat sheet shrinks further)
-      bg.animate([{ transform: "none" }, { transform: `scaleY(${n(1 - (m.curtainDepth * 0.135) / 14)})` }], opts)
-      edge.animate([{ transform: "scaleY(0)" }, { transform: "none" }], opts)
-      ;[word, quote, track].forEach((el) =>
-        el.animate([{ transform: "none" }, { transform: "translateY(-30vh)", opacity: 0 }], opts),
-      )
+      backstop?.cancel()
+      cupReveal?.cancel() // HeroCup plays the flight instead
+      if (reduce) {
+        exit = pin(pre.animate([{ opacity: 1 }, { opacity: 0 }], opts))
+      } else {
+        exit = pin(pre.animate([{ transform: "none" }, { transform: "translateY(-100%)" }], opts))
+        // curved bottom edge: the flat sheet shrinks up while the half-ellipse under it grows,
+        // so the sides lift first, like the reference's border-radius 0 0 50% 50% / 0 0 14vh 14vh
+        // (the design's 14vh edge ↔ .865; deeper edge = the flat sheet shrinks further)
+        pin(bg.animate([{ transform: "none" }, { transform: `scaleY(${n(1 - (m.curtainDepth * 0.135) / 14)})` }], opts))
+        pin(edge.animate([{ transform: "scaleY(0)" }, { transform: "none" }], opts))
+        ;[word, quote, track].forEach((el) =>
+          pin(el.animate([{ transform: "none" }, { transform: "translateY(-30vh)", opacity: 0 }], opts)),
+        )
+      }
+      if (hard) bookHero(L + (reduce ? 0 : D * 0.45))
     }
     // the hero starts its entrance while the curtain is lifting (same beat as the reference)
     setTimeout(() => {
       performance.mark("stay:preloader-done")
       dispatch("stay:preloader-done")
-    }, reduce ? 0 : D * 0.45)
+    }, reduce || late ? 0 : D * 0.45)
     exit.finished
       .catch(() => {})
       .then(() => {
         end()
         performance.mark("stay:preloader-end")
+        // when the curtain was visually gone (the compositor finishes it on time even if this code ran late)
+        const t = exit.effect?.getComputedTiming()
+        const visual = Number(exit.startTime ?? 0) + Number(t?.endTime ?? 0)
+        if (visual > 0) performance.mark("stay:preloader-visual-end", { startTime: Math.min(visual, performance.now()) })
         const secs = (performance.now() - t0) / 1000
         // the dev panel's "site visible at" readout listens for this
         dispatchEvent(new CustomEvent("stay:preloader-end", { detail: { secs, fast, slow, replay: !!o.test } }))

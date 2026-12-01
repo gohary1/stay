@@ -1311,8 +1311,8 @@ html.lenis body {
     gap: clamp(18px, 3vh, 34px);
     color: var(--color-cream);
     will-change: transform;
-    /* safety net: if the script never runs, get out of the way after 4 s */
-    animation: preloader-failsafe 0.4s ease-out 4s forwards;
+    /* safety net: if the script never runs, get out of the way (gone ~3 s after it first shows) */
+    animation: preloader-failsafe 0.4s ease-out 2.6s forwards;
   }
   .preloader.is-done,
   html.preloader-skip .preloader {

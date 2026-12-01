@@ -41,7 +41,7 @@ export type PreloaderTiming = {
   // timing rules (first visit)
   /** never shorter than this, so the letters get to land */
   minShow: number
-  /** stop waiting for fonts / images / the cup here, so it all ends within 3 s */
+  /** stop waiting for fonts / images here (from when the preloader starts); the hard 3 s limit is PRELOADER_DEADLINE */
   readyCap: number
   quoteDelay: number
   // repeat visits (files cached): same motion, quicker
@@ -74,6 +74,10 @@ export const preloaderDefaults: PreloaderTiming = {
   fastReadyCap: 0.9,
   fastSpeed: 0.6,
 }
+
+/** HARD limit, ms after the page was opened: the curtain is fully up by then, whatever is still loading.
+ *  The engine squeezes the show to fit when it starts late (slow connection) and books a backstop lift. */
+export const PRELOADER_DEADLINE = 3000
 
 export const PRELOADER_ID = "stay-preloader"
 export const PRELOADER_SITE_ID = "stay-site"
@@ -115,6 +119,7 @@ export function preloaderOptions(t: PreloaderTiming, test?: PreloaderOptions["te
     key: PRELOADER_KEY,
     minShow: ms(t.minShow),
     readyCap: ms(t.readyCap),
+    deadline: PRELOADER_DEADLINE,
     fast: { minShow: ms(t.fastMinShow), readyCap: ms(t.fastReadyCap), speed: t.fastSpeed },
     m: preloaderMotion(t),
     quotes: preloader.quotes,

@@ -1,5 +1,5 @@
 import { preloaderEngine, preloaderHead } from "./preloader-engine"
-import { PRELOADER_KEY, PRELOADER_SITE_ID, preloaderDefaults, preloaderOptions } from "./preloader-timing"
+import { PRELOADER_DEADLINE, PRELOADER_KEY, PRELOADER_SITE_ID, preloaderDefaults, preloaderOptions } from "./preloader-timing"
 import { PreloaderDevTune } from "./PreloaderDevTune"
 
 /**
@@ -23,7 +23,7 @@ const SITE_ID = PRELOADER_SITE_ID
 const options = preloaderOptions(preloaderDefaults)
 
 const json = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c")
-const headScript = `(${preloaderHead.toString()})(${json(PRELOADER_KEY)})`
+const headScript = `(${preloaderHead.toString()})(${json(PRELOADER_KEY)}, ${PRELOADER_DEADLINE})`
 const engineScript = `(${preloaderEngine.toString()})(${json(options)})`
 
 /** Goes in <head>: decides before the first paint whether the overlay shows at all. */
