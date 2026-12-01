@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { hero } from "@/content/home"
 import { heroCupLook, heroTuningDefaults, type CupLook } from "./hero-tuning"
 import { cupEntranceAt, cupEntranceDefaults, playCupEntrance, type CupEntranceTuning } from "./cup-entrance"
+import { wants3D } from "@/components/three/device-gate"
 
 // three.js only runs in the browser — load it after the page, so the headline shows instantly
 // (through components/three/scenes.ts, which the V60 film shares: one copy of three.js for both)
@@ -17,22 +18,6 @@ const noSubscribe = () => () => {}
 // the cup's look for this screen width, picked once when the page loads ("" on the server)
 const cupLookAtLoad = () => JSON.stringify(heroCupLook(heroTuningDefaults, window.innerWidth))
 
-/**
- * Does this device get the live 3D cup? Mouse devices (desktop): always. Touch-first devices
- * (phones, tablets): only when none of these say "go easy" — each is read only if the browser has it
- * (Safari has none of the first three, and reports 4 or 8 cores, so iPhones get the 3D):
- * data saver on, a 2g/3g connection, under 4 GB of memory, under 4 processor cores.
- */
-type Nav = Navigator & { connection?: { saveData?: boolean; effectiveType?: string }; deviceMemory?: number }
-function wants3D() {
-  if (!matchMedia("(pointer: coarse)").matches) return true
-  const n = navigator as Nav
-  if (n.connection?.saveData) return false
-  if (n.connection?.effectiveType && ["slow-2g", "2g", "3g"].includes(n.connection.effectiveType)) return false
-  if (typeof n.deviceMemory === "number" && n.deviceMemory < 4) return false
-  if (typeof n.hardwareConcurrency === "number" && n.hardwareConcurrency > 0 && n.hardwareConcurrency < 4) return false
-  return true
-}
 /** "3d-now" (desktop: as soon as the preloader has lifted), "3d-later" (capable touch device: also waits for
  *  the page to finish loading), "still" (still only); "" on the server */
 const cupModeAtLoad = () => (!wants3D() ? "still" : matchMedia("(pointer: coarse)").matches ? "3d-later" : "3d-now")
@@ -47,7 +32,7 @@ const still = (look: string, a: number, b: number) =>
  * Still first: a picture of the cup's first 3D frame (scripts/render-cup-still.mjs) is in the page's HTML,
  * so it shows straight away and the entrance plays with it. The live cup then loads (desktop: as soon as the
  * preloader has lifted; phones / tablets: also after the page has loaded, and only on capable devices,
- * see wants3D) and, once it has
+ * see components/three/device-gate.ts) and, once it has
  * drawn its first frame, fades in on top of the still over 0.4 s (same box, same framing, so nothing moves);
  * then the still is hidden. Devices that don't get the 3D keep the still.
  * All cup behaviour (drag, sloshing coffee, phone tilt, swipe-vs-scroll) lives in
