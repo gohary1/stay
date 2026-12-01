@@ -9,15 +9,12 @@
 - Fonts: **Sour Gummy** (headlines) and **DM Sans** (body), self-hosted with `next/font/local` from the woff2 files in the repo.
   Never link Google Fonts or any font CDN.
 
-# 3D cup – do not edit
+# 3D cup
 
-- `stay-cup-scene.js`, `StayCup.tsx` and `/public/models/stay_cup_animated.glb` are built outside this repo.
-  Source folder: `F:\blender\stay_cup\web\`. Never edit them by hand. To update, copy them over from that folder.
-  If a task seems to need a change inside them, stop and tell me instead.
-- Keep only one GLB in `/public/models/` (the latest).
-- The cup loads client-side only (`dynamic(..., { ssr: false })`). Its box has a fixed size from the start (no layout shift).
-- Never put `touch-action: none` on or around the cup (it blocks page scrolling on phones).
-
+- The project's copy of stay-cup-scene.js and StayCup.tsx is now the master copy. Edit it carefully, and describe every change in the commit message.
+- After any change to these files, also copy them to F:\blender\stay_cup\web\ (overwrite), so the Blender folder stays in sync.
+- The GLB in /public/models/ is the master model. Don't replace it with the file from F:\ unless I say so.
+- Never put touch-action: none on or around the cup.
 # Motion and accessibility
 
 - Every animation respects `prefers-reduced-motion`.
