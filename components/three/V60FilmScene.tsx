@@ -278,16 +278,36 @@ export default function V60FilmScene({
         else mixer.update(0)
 
         // Get everything onto the graphics card before the first frame, without one long freeze:
-        // 1. upload the textures one per frame (four are 2048px; all at once they stall the first render)
-        // 2. compile every shader off the main thread where the browser allows it (screen + the glass pass)
+        // 1. prepare every shader version the first frame uses, all at once (the graphics card compiles them
+        //    side by side, off the page's main thread): for the screen, for the off-screen image the glass draws
+        //    first (no tone mapping there), and the glass's back faces in that pass (drawn back-side-only)
+        // 2. meanwhile upload the textures one per frame (four are 2048px; all at once they stall the first render)
+        // 3. wait until the graphics card reports every shader ready, then start
         const textures = new Set<THREE.Texture>()
+        const meshes: THREE.Mesh[] = []
+        const twoSidedGlass = new Set<THREE.Material>()
+        const matsOf = (mesh: THREE.Mesh) => (Array.isArray(mesh.material) ? mesh.material : [mesh.material])
         model.traverse((o) => {
           const mesh = o as THREE.Mesh
           if (!mesh.isMesh) return
-          for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+          meshes.push(mesh)
+          for (const m of matsOf(mesh)) {
             for (const v of Object.values(m)) if (v instanceof THREE.Texture) textures.add(v)
+            if ((m as THREE.MeshPhysicalMaterial).transmission > 0 && m.side === THREE.DoubleSide) twoSidedGlass.add(m)
           }
         })
+        const compile = (list: THREE.Mesh[], target: THREE.WebGLRenderTarget | null) => {
+          renderer.setRenderTarget(target)
+          for (const mesh of list) renderer.compile(mesh, camera, scene)
+          renderer.setRenderTarget(null)
+        }
+        compile(meshes, null)
+        compile(meshes, warmTarget)
+        for (const m of twoSidedGlass) m.side = THREE.BackSide
+        compile(meshes.filter((mesh) => matsOf(mesh).some((m) => twoSidedGlass.has(m))), warmTarget)
+        for (const m of twoSidedGlass) m.side = THREE.DoubleSide
+        type Program = { isReady: () => boolean } // three's WebGLProgram (isReady isn't in its type definitions)
+        const allReady = () => (renderer.info.programs ?? []).every((p) => (p as unknown as Program).isReady())
         const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()))
         ;(async () => {
           for (const tex of textures) {
@@ -295,15 +315,10 @@ export default function V60FilmScene({
             renderer.initTexture(tex)
             await nextFrame()
           }
-          await Promise.all([
-            renderer.compileAsync(scene, camera),
-            (() => {
-              renderer.setRenderTarget(warmTarget)
-              const p = renderer.compileAsync(scene, camera)
-              renderer.setRenderTarget(null)
-              return p
-            })(),
-          ]).catch(() => {})
+          await new Promise<void>((resolve) => {
+            const check = () => (disposed || allReady() ? resolve() : window.setTimeout(check, 10))
+            check()
+          })
           if (disposed) return
           ready = true
           frame(lastP, 0)
