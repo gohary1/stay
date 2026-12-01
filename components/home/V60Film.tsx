@@ -19,7 +19,8 @@ import {
 import { filmScroll, installFilmLinks } from "./film-scroll"
 
 // three.js only runs in the browser — load it after the page
-const V60FilmScene = dynamic(() => import("@/components/three/V60FilmScene"), { ssr: false })
+// through components/three/scenes.ts, shared with the hero cup: one copy of three.js for both
+const V60FilmScene = dynamic(() => import("@/components/three/scenes").then((m) => m.V60FilmScene), { ssr: false })
 // DEV ONLY: the film's group for the shared tuning panel (?tune=pour)
 const loadFilmTune = process.env.NODE_ENV === "development" ? () => import("./dev/v60-film-tune") : null
 

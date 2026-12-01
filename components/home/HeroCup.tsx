@@ -7,7 +7,8 @@ import { heroCupLook, heroTuningDefaults, type CupLook } from "./hero-tuning"
 import { cupEntranceAt, cupEntranceDefaults, playCupEntrance, type CupEntranceTuning } from "./cup-entrance"
 
 // three.js only runs in the browser — load it after the page, so the headline shows instantly
-const StayCup = dynamic(() => import("@/components/three/StayCup"), { ssr: false })
+// (through components/three/scenes.ts, which the V60 film shares: one copy of three.js for both)
+const StayCup = dynamic(() => import("@/components/three/scenes").then((m) => m.StayCup), { ssr: false })
 
 // DEV ONLY: the hero's groups for the shared tuning panel (/?tune, see components/dev/DevTune.tsx).
 // In a production build this is `null` and the import is dropped, so none of it ships.
