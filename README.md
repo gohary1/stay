@@ -86,6 +86,20 @@ makes. If the file can't be loaded, both scenes build it the old way. Re-make it
 npm run bake:lighting
 ```
 
+### V60 film: 3D or stills
+
+The "our corner" film (`components/home/V60Film.tsx`, scene in `components/three/V60FilmScene.tsx`) uses the same
+device rule as the hero cup (`components/three/device-gate.ts`). Capable devices get the 3D: from about 3 screens
+away it gets itself ready in small steps at quiet moments (browser idle, nobody scrolling), and from about 1.5
+screens the steps stop waiting, so there's no freeze on arrival. Its sharpness follows the screen (up to 2x) and
+steps down by itself if frames get slow. Devices that fail the rule, and reduced motion, get five still images
+of the shots instead (`public/images/film/`), cross-faded as you scroll. Re-render them when the film's model,
+shots or words change (the site must be running):
+
+```
+npm run render:film-stills -- http://localhost:3000
+```
+
 ### Our corner 3D pour
 
 The "our corner" roast stage plays `public/models/stay_pour_animated_v6.glb` (copy in `content/home.ts` → `ourCorner.pour`,

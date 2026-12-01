@@ -5,7 +5,7 @@ import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js" // the GLB is meshopt-compressed
-import { loadBakedLighting } from "./stay-cup-scene"
+import { adaptivePixelRatio, loadBakedLighting } from "./stay-cup-scene"
 import {
   bezier,
   clamp01,
@@ -30,12 +30,19 @@ export type FilmSceneHandle = { frame: (p: number, dt: number) => void }
  * - The background is redrawn only when something visible changed.
  * - It never runs its own loop: V60Film calls frame() while the section is on screen.
  * - `still` (reduced motion): one frame of the wide "wait" shot mid-pour, no lean; re-drawn only on resize.
+ * - It gets itself ready in small steps (download, read the model, set it up, prepare the shaders, hand each
+ *   texture to the graphics card, draw one hidden frame), each one at a quiet moment: when the browser is idle
+ *   and nobody is scrolling, so preparing before the visitor arrives never makes the page stutter. Once
+ *   `urgent` is true (the section is close), the steps stop waiting.
+ * - Sharpness: the screen's pixel ratio up to 2, stepped down automatically if frames get slow
+ *   (adaptivePixelRatio in stay-cup-scene.js, shared with the cup).
  */
 export default function V60FilmScene({
   src,
   words,
   tuning,
   still,
+  urgent,
   onReady,
   onError,
 }: {
@@ -43,6 +50,8 @@ export default function V60FilmScene({
   words: readonly string[]
   tuning: RefObject<V60FilmTuning>
   still: boolean
+  /** true once the section is close: preparation steps stop waiting for quiet moments */
+  urgent: RefObject<boolean>
   onReady: (handle: FilmSceneHandle) => void
   onError?: () => void
 }) {
@@ -54,7 +63,7 @@ export default function V60FilmScene({
     const count = words.length
 
     const renderer = new THREE.WebGLRenderer({ antialias: true })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
+    const ratio = adaptivePixelRatio(renderer, { max: 2, minFps: 50 })
     if ("transmissionResolutionScale" in renderer) renderer.transmissionResolutionScale = 0.6
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.NeutralToneMapping
@@ -213,6 +222,7 @@ export default function V60FilmScene({
 
     const frame = (p: number, dt: number) => {
       if (!ready || disposed) return
+      ratio.frame(dt > 0) // adaptive resolution: only frames of a running film count (dt 0 = a one-off redraw)
       lastP = p
       const t = tuning.current[filmBandAt(window.innerWidth)]
       const s = shotAt(Math.min(Math.max(p, 0), count - 1e-4), t)
@@ -276,31 +286,65 @@ export default function V60FilmScene({
         if (still) frame(lastP, 0)
       })
 
-    // ---------------------------------------------------------------- model
-    // only used to prepare the glass pass's shader versions ahead of time (see compileAsync below)
+    // ---------------------------------------------------------------- getting ready, a step at a time
+    // each step waits for a quiet moment (browser idle, no scrolling in the last 250 ms) unless `urgent`
+    let lastScroll = 0
+    const onScrollMark = () => {
+      lastScroll = performance.now()
+    }
+    window.addEventListener("scroll", onScrollMark, { passive: true })
+    const quietStep = () =>
+      new Promise<void>((resolve) => {
+        const tryNow = () => {
+          if (disposed) return
+          if (urgent.current) return resolve()
+          if (performance.now() - lastScroll < 250) return void window.setTimeout(tryNow, 150)
+          if (typeof window.requestIdleCallback !== "function") return void window.setTimeout(resolve, 50)
+          window.requestIdleCallback(() => (urgent.current || performance.now() - lastScroll >= 250 ? resolve() : tryNow()), { timeout: 1500 })
+        }
+        tryNow()
+      })
+
+    // only used to prepare the glass pass's shader versions ahead of time (see compile below)
     const warmTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(
-      src,
-      (gltf) => lightReady.then(() => {
-        // (the shaders depend on the lighting, so it has to be in place before they are prepared)
+    ;(async () => {
+      try {
+        // 1. download (network only) and the lighting
+        const res = await fetch(src)
+        if (!res.ok) throw new Error(`film model: ${res.status}`)
+        const data = await res.arrayBuffer()
+        await lightReady
+        // 2. read the model (one block of work: three.js builds every node and mesh)
+        await quietStep()
+        if (disposed) return
+        const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, src.slice(0, src.lastIndexOf("/") + 1))
+        if (disposed) return
+        // 3. set it up: add it, animations (binding each clip is its own step)
+        await quietStep()
         if (disposed) return
         const model = gltf.scene
         model.traverse((o) => {
           if ((o as THREE.Mesh).isMesh) o.frustumCulled = false // animated parts never pop out
         })
+        model.visible = false
         scene.add(model)
-        mixer = new THREE.AnimationMixer(model)
-        for (const clip of gltf.animations) mixer.clipAction(clip).play()
+        const mx = new THREE.AnimationMixer(model)
+        for (const clip of gltf.animations) {
+          await quietStep()
+          if (disposed) return
+          mx.clipAction(clip).play()
+        }
         // reduced motion: one still frame mid-pour
-        if (still && gltf.animations[0]) mixer.setTime(gltf.animations[0].duration * 0.45)
-        else mixer.update(0)
+        if (still && gltf.animations[0]) mx.setTime(gltf.animations[0].duration * 0.45)
+        else mx.update(0)
+        mixer = mx
 
-        // Get everything onto the graphics card before the first frame, without one long freeze:
-        // 1. prepare every shader version the first frame uses, all at once (the graphics card compiles them
+        // 4. prepare every shader version the first frame uses, all at once (the graphics card compiles them
         //    side by side, off the page's main thread): for the screen, for the off-screen image the glass draws
         //    first (no tone mapping there), and the glass's back faces in that pass (drawn back-side-only)
-        // 2. meanwhile upload the textures one per frame (four are 2048px; all at once they stall the first render)
-        // 3. wait until the graphics card reports every shader ready, then start
+        await quietStep()
+        if (disposed) return
+        model.visible = true
         const textures = new Set<THREE.Texture>()
         const meshes: THREE.Mesh[] = []
         const twoSidedGlass = new Set<THREE.Material>()
@@ -324,31 +368,36 @@ export default function V60FilmScene({
         for (const m of twoSidedGlass) m.side = THREE.BackSide
         compile(meshes.filter((mesh) => matsOf(mesh).some((m) => twoSidedGlass.has(m))), warmTarget)
         for (const m of twoSidedGlass) m.side = THREE.DoubleSide
+
+        // 5. hand the textures to the graphics card, one per quiet moment (four are 2048 px: each one is a
+        //    short block of work, all at once they froze the first frame)
+        for (const tex of textures) {
+          await quietStep()
+          if (disposed) return
+          renderer.initTexture(tex)
+        }
+        // 6. wait until the graphics card reports every shader ready
         type Program = { isReady: () => boolean } // three's WebGLProgram (isReady isn't in its type definitions)
         const allReady = () => (renderer.info.programs ?? []).every((p) => (p as unknown as Program).isReady())
-        const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()))
-        ;(async () => {
-          for (const tex of textures) {
-            if (disposed) return
-            renderer.initTexture(tex)
-            await nextFrame()
-          }
-          await new Promise<void>((resolve) => {
-            const check = () => (disposed || allReady() ? resolve() : window.setTimeout(check, 10))
-            check()
-          })
-          if (disposed) return
-          ready = true
-          frame(lastP, 0)
-          onReady({ frame })
-        })()
-      }),
-      undefined,
-      () => onError?.(),
-    )
+        await new Promise<void>((resolve) => {
+          const check = () => (disposed || allReady() ? resolve() : window.setTimeout(check, 10))
+          check()
+        })
+        // 7. draw one frame now, while nobody is looking: the background words, its texture upload and the
+        //    glass's first off-screen pass happen here instead of when the visitor arrives
+        await quietStep()
+        if (disposed) return
+        ready = true
+        frame(lastP, 0)
+        onReady({ frame })
+      } catch {
+        if (!disposed) onError?.()
+      }
+    })()
 
     return () => {
       disposed = true
+      window.removeEventListener("scroll", onScrollMark)
       ro.disconnect()
       window.removeEventListener("pointermove", onMove)
       scene.traverse((o) => {
@@ -368,7 +417,7 @@ export default function V60FilmScene({
       renderer.dispose()
       renderer.domElement.remove()
     }
-  }, [src, words, tuning, still, onReady, onError])
+  }, [src, words, tuning, still, urgent, onReady, onError])
 
   return <div ref={box} style={{ width: "100%", height: "100%" }} />
 }

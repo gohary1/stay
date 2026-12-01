@@ -441,6 +441,18 @@
     inset: 0;
     background: var(--color-roast);
   }
+  /* devices without the film's 3D: its five shots as pictures, stacked; V60Film cross-fades them (opacity only) */
+  .film-stills,
+  .film-stills img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .film-stills img {
+    object-fit: cover;
+  }
   .film-status {
     position: absolute;
     inset: 0;

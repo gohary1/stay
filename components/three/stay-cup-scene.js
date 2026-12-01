@@ -148,6 +148,51 @@ export async function loadBakedLighting(renderer, url) {
   return rt;
 }
 
+// Adaptive resolution (shared with the V60 film): draw at the screen's own pixel ratio, up to `max`. Call frame()
+// after each drawn frame. Only frames drawn at full rate count (pass full=false for deliberately slowed frames),
+// and not during a grace period (e.g. the first second after the scene appears). Under minFps over 2 s: one step
+// down (3, 2.5, 2, 1.75, 1.5, 1.25, 1). 4 s at minFps or better: one step back up, unless that step failed
+// recently (it waits 10 s, then 20 s, 40 s… after each failure, so it doesn't flip back and forth).
+export function adaptivePixelRatio(renderer, { max = 3, minFps = 50, enabled = true } = {}) {
+  const top = Math.max(0.5, Math.min(window.devicePixelRatio || 1, max));
+  const steps = [top, ...[2.5, 2, 1.75, 1.5, 1.25, 1].filter((r) => r < top - 0.01)];
+  let at = 0, last = 0;
+  const f = { frames: 0, since: 0, okSince: 0, wait: new Map(), blockedUntil: new Map(), graceUntil: 0, count: 0, countSince: 0, now: 0 };
+  renderer.setPixelRatio(top);
+  const restart = (now) => { f.frames = 0; f.since = now; f.okSince = now; };
+  const setStep = (i, now) => { at = i; renderer.setPixelRatio(steps[i]); restart(now); };
+  function adapt(now, full, gap) {
+    if (!enabled || steps.length < 2) return;
+    if (!full || gap > 250 || now < f.graceUntil) return restart(now);
+    f.frames++;
+    const span = now - f.since;
+    if (span < 2000) return;
+    if ((f.frames * 1000) / span < minFps) {
+      if (at < steps.length - 1) {
+        const w = f.wait.get(at) || 10000;                    // this step failed: wait longer before trying it again
+        f.blockedUntil.set(at, now + w); f.wait.set(at, w * 2);
+        setStep(at + 1, now);
+      } else restart(now);
+    } else {
+      f.frames = 0; f.since = now;                            // next 2 s window
+      if (now - f.okSince >= 4000 && at > 0 && now >= (f.blockedUntil.get(at - 1) || 0)) setStep(at - 1, now);
+    }
+  }
+  return {
+    top,
+    /** ignore frames for the next ms (the first frames after a scene appears are slow for other reasons) */
+    grace(ms) { f.graceUntil = performance.now() + ms; },
+    /** after each drawn frame; full = drawn at full rate (not a deliberately slowed one) */
+    frame(full = true) {
+      const now = performance.now(), gap = last ? now - last : 1e9; last = now;
+      adapt(now, full, gap);
+      f.count++; if (now - f.countSince >= 1000) { f.now = (f.count * 1000) / (now - f.countSince); f.count = 0; f.countSince = now; }
+    },
+    /** right now: pixel ratio (after any step), frames per second over the last second, and the top ratio */
+    stats: () => ({ pixelRatio: renderer.getPixelRatio(), fps: f.now, maxPixelRatio: top }),
+  };
+}
+
 export function createStayCup(container, url, opts = {}) {
   const o = {
     background: '#FCFCE4', autoReturn: true, returnDelay: 1.2, dragSpeed: 0.008,
@@ -175,10 +220,7 @@ export function createStayCup(container, url, opts = {}) {
   };
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: o.background == null });
   // pixel ratio: start at the screen's own (up to maxPixelRatio); the adaptive steps below can lower it
-  const topRatio = Math.max(0.5, Math.min(window.devicePixelRatio || 1, o.maxPixelRatio));
-  const ratioSteps = [topRatio, ...[2.5, 2, 1.75, 1.5, 1.25, 1].filter((r) => r < topRatio - 0.01)];
-  let ratioAt = 0;
-  renderer.setPixelRatio(topRatio);
+  const ratio = adaptivePixelRatio(renderer, { max: o.maxPixelRatio, minFps: o.minFps, enabled: o.adaptiveResolution });
   // the see-through plastic first draws what's behind it into an off-screen image; that image is sized from the
   // drawing size x pixel ratio, so the refraction is always as sharp as the rest of the cup (1 = full size)
   renderer.transmissionResolutionScale = 1;
@@ -342,7 +384,7 @@ export function createStayCup(container, url, opts = {}) {
     // let the graphics card prepare the cup's materials in the background first (no page freeze), then show it
     // the scene clock restarts at 0 when the cup appears, so its first frame is always the same pose
     // (the ice's idle wobble follows this clock; the hero's still image is rendered at time 0)
-    const show = () => { if (disposed) return; pivot.visible = true; state.time = 0; state.ready = true; fps.shownAt = performance.now(); if (o.onReady) o.onReady(); };
+    const show = () => { if (disposed) return; pivot.visible = true; state.time = 0; state.ready = true; ratio.grace(1000); if (o.onReady) o.onReady(); };
     // (the shaders depend on the lighting, so it has to be in place first)
     lightReady.then(pause).then(() => {
       if (disposed) return;
@@ -686,46 +728,13 @@ export function createStayCup(container, url, opts = {}) {
   const onBoost = (e) => wake(Number(e.detail) || 0);
   window.addEventListener('stay:cup-boost', onBoost);
 
-  // ---- adaptive resolution ----
-  // Only frames drawn at full rate count (the deliberate 30 fps at rest is not "slow"), and not the first second
-  // after the cup appears. Under minFps over 2 s: one step down. 4 s at minFps or better: one step back up, unless
-  // that step failed recently (it waits 10 s, then 20 s, 40 s… after each failure, so it doesn't flip back and forth).
-  const fps = { frames: 0, since: 0, okSince: 0, wait: new Map(), blockedUntil: new Map(), shownAt: 0, count: 0, countSince: 0, now: 0 };
-  function setRatioStep(i, now) {
-    ratioAt = i; renderer.setPixelRatio(ratioSteps[i]);
-    fps.frames = 0; fps.since = now; fps.okSince = now;
-  }
-  function adapt(now, full, gap) {
-    if (!o.adaptiveResolution || ratioSteps.length < 2 || !state.ready) return;
-    if (!full || gap > 250 || now - fps.shownAt < 1000) { fps.frames = 0; fps.since = now; fps.okSince = now; return; }
-    fps.frames++;
-    const span = now - fps.since;
-    if (span < 2000) return;
-    const rate = (fps.frames * 1000) / span;
-    if (rate < o.minFps) {
-      if (ratioAt < ratioSteps.length - 1) {
-        const w = fps.wait.get(ratioAt) || 10000;            // this step failed: wait longer before trying it again
-        fps.blockedUntil.set(ratioAt, now + w); fps.wait.set(ratioAt, w * 2);
-        setRatioStep(ratioAt + 1, now);
-      } else { fps.frames = 0; fps.since = now; }
-      fps.okSince = now;
-    } else {
-      fps.frames = 0; fps.since = now;                       // next 2 s window
-      if (now - fps.okSince >= 4000 && ratioAt > 0 && now >= (fps.blockedUntil.get(ratioAt - 1) || 0)) setRatioStep(ratioAt - 1, now);
-    }
-  }
-
   const loop = (t) => {
-    const now = performance.now();
-    const full = !(state.idle && now > fullUntil);
+    const full = !(state.idle && performance.now() > fullUntil);
     if (!full && t - lastFrame < 1000 / 30 - 4) return;
-    const gap = t - lastFrame;
     lastFrame = t;
     let dt; if (timer) { timer.update(t); dt = timer.getDelta(); } else dt = clock.getDelta();
     step(Math.min(dt, 1 / 20)); render();
-    adapt(now, full, gap);
-    // frames per second over the last second (for the ?debug=1 label)
-    fps.count++; if (now - fps.countSince >= 1000) { fps.now = (fps.count * 1000) / (now - fps.countSince); fps.count = 0; fps.countSince = now; }
+    if (state.ready) ratio.frame(full);      // adaptive resolution (+ the fps for a debug label)
   };
   renderer.setAnimationLoop(loop);
   let io = null;
@@ -744,7 +753,7 @@ export function createStayCup(container, url, opts = {}) {
     enableTilt, tiltNeedsTap: () => needsTap && !state.tiltOn,
     boost: (ms) => wake(ms),                // full frame rate for the next ms (e.g. while the page animates the cup's box)
     // what it draws at right now: pixel ratio (after any adaptive step) and frames per second (for a debug label)
-    stats: () => ({ pixelRatio: renderer.getPixelRatio(), fps: fps.now, maxPixelRatio: topRatio }),
+    stats: ratio.stats,
     dispose() {
       disposed = true;
       renderer.setAnimationLoop(null); ro.disconnect(); if (io) io.disconnect(); window.removeEventListener('deviceorientation', onOrient);

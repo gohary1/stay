@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "render:cup-still": "node scripts/render-cup-still.mjs",
-    "bake:lighting": "node scripts/bake-lighting.mjs"
+    "bake:lighting": "node scripts/bake-lighting.mjs",
+    "render:film-stills": "node scripts/render-film-stills.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

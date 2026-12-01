@@ -17,6 +17,7 @@ import {
   type V60FilmTuning,
 } from "./v60-film"
 import { filmScroll, installFilmLinks } from "./film-scroll"
+import { wants3D } from "@/components/three/device-gate"
 
 // three.js only runs in the browser — load it after the page
 // through components/three/scenes.ts, shared with the hero cup: one copy of three.js for both
@@ -37,6 +38,12 @@ const subscribeReduce = (cb: () => void) => {
   return () => mq.removeEventListener("change", cb)
 }
 const getReduce = () => window.matchMedia(REDUCE).matches
+const noSubscribe = () => () => {}
+
+/** the film's five shots as still images (scripts/render-film-stills.mjs): establish, grind, bloom, pour, wait.
+ *  Shown instead of the 3D on devices that fail the 3D gate (components/three/device-gate.ts) and with reduced motion. */
+const SHOTS = 5
+const filmStill = (look: "phone" | "wide", i: number) => `/images/film/film-${look}-${i}.webp`
 
 /**
  * Resting spots: per chapter, from where the camera has arrived (and the text is fully in)
@@ -105,21 +112,45 @@ export function V60Film() {
   }, [])
   const handleError = useCallback(() => setStatus("error"), [])
 
-  // only start the 3D film when it's about a screen away, so it doesn't compete with the hero cup
+  // 3D or stills: the same device gate as the hero cup; reduced motion always gets the still "wait" shot
+  const capable = useSyncExternalStore(noSubscribe, wants3D, () => true)
+  const use3D = capable && !still
+  const stillsRef = useRef<(HTMLImageElement | null)[]>([])
+
+  // getting ready before the visitor arrives:
+  // - 3D: within ~3 screens the film starts preparing, one small step at a time at quiet moments (V60FilmScene);
+  //   within ~1.5 screens the steps stop waiting (urgent)
+  // - stills: the images load within ~1.5 screens
+  const [prep, setPrep] = useState(false)
   const [near, setNear] = useState(false)
+  const urgent = useRef(false)
   useEffect(() => {
     const el = filmRef.current
     if (!el) return
-    const io = new IntersectionObserver(
+    const far = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return
-        setNear(true)
-        io.disconnect()
+        setPrep(true)
+        far.disconnect()
       },
-      { rootMargin: "100% 0px" },
+      { rootMargin: "300% 0px" },
     )
-    io.observe(el)
-    return () => io.disconnect()
+    const close = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return
+        urgent.current = true
+        setPrep(true)
+        setNear(true)
+        close.disconnect()
+      },
+      { rootMargin: "150% 0px" },
+    )
+    far.observe(el)
+    close.observe(el)
+    return () => {
+      far.disconnect()
+      close.disconnect()
+    }
   }, [])
 
   // the film loop: runs only while the section is on screen
@@ -156,6 +187,14 @@ export function V60Film() {
         const fill = clamp01(p - i).toFixed(3)
         set(fillRefs.current[i], "transform", phone.matches ? `scaleX(${fill})` : `scaleY(${fill})`)
       })
+      // stills (devices without the 3D): the shot the camera is moving to fades in over the one it left
+      if (stillsRef.current.length) {
+        const ms = Math.max(tuning.current[filmBandAt(window.innerWidth)].moveShare, 0.05)
+        const ch = Math.min(COUNT - 1, Math.floor(p))
+        const into = passing ? 1 : clamp01((p - ch) / ms)
+        const base = passing ? SHOTS - 1 : ch
+        stillsRef.current.forEach((el, i) => set(el, "opacity", i === base ? "1" : i === base + 1 && !passing ? into.toFixed(3) : "0"))
+      }
       const st = clamp01((p - (COUNT - 0.5)) / 0.25)
       const pop = passing ? 0 : st < 1 ? bezier(st, bouncy) : 1
       set(stickerRef.current, "transform", `rotate(-7deg) scale(${pop.toFixed(3)})`)
@@ -354,15 +393,39 @@ export function V60Film() {
       <div ref={stageRef} className="film-stage">
         {/* the 3D box (decorative): canvas, loading text and sticker */}
         <div className="film-canvas" aria-hidden="true">
-          {near && (
+          {use3D && prep && (
             <V60FilmScene
               src={pour.src}
               words={WORDS}
               tuning={tuning}
-              still={still}
+              still={false}
+              urgent={urgent}
               onReady={handleReady}
               onError={handleError}
             />
+          )}
+          {/* no 3D here (weak device or reduced motion): the five shots as pictures, cross-faded by scroll
+              (reduced motion: only the wide "wait" shot) */}
+          {!use3D && near && (
+            <div className="film-stills">
+              {Array.from({ length: SHOTS }, (_, i) =>
+                still && i !== SHOTS - 1 ? null : (
+                  <picture key={i}>
+                    <source media="(min-width: 701px)" srcSet={filmStill("wide", i)} />
+                    <img
+                      ref={(el) => {
+                        stillsRef.current[i] = still ? null : el
+                      }}
+                      src={filmStill("phone", i)}
+                      alt=""
+                      decoding="async"
+                      style={{ opacity: still || i === 0 ? 1 : 0 }}
+                      onLoad={i === (still ? SHOTS - 1 : 0) ? () => setStatus("ready") : undefined}
+                    />
+                  </picture>
+                ),
+              )}
+            </div>
           )}
           <p className="film-status" data-hidden={status === "ready" ? "" : undefined}>
             {status === "error" ? pour.error : pour.loading}

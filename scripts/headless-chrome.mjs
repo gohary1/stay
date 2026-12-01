@@ -16,19 +16,8 @@ const types = { ".js": "text/javascript", ".mjs": "text/javascript", ".glb": "mo
 export const importMap = `<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>`
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-/** serves `page` at "/" and any repo file by its path; opens it in headless Chrome. Returns { evaluate, send, close } */
-export async function openPage(page, { width = 1600, height = 1600 } = {}) {
-  const server = http.createServer((req, res) => {
-    const url = decodeURIComponent(new URL(req.url, "http://x").pathname)
-    if (url === "/") return res.writeHead(200, { "content-type": "text/html" }).end(page)
-    const file = path.join(root, url)
-    if (!file.startsWith(root) || !fs.existsSync(file)) return res.writeHead(404).end()
-    res.writeHead(200, { "content-type": types[path.extname(file)] || "application/octet-stream" })
-    fs.createReadStream(file).pipe(res)
-  })
-  await new Promise((r) => server.listen(0, "127.0.0.1", r))
-  const base = `http://127.0.0.1:${server.address().port}/`
-
+/** headless Chrome with one tab: { send, evaluate, close } */
+export async function launch() {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "stay-render-"))
   const port = 9400 + Math.floor(Math.random() * 400)
   const proc = spawn(chrome, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--no-first-run",
@@ -53,9 +42,30 @@ export async function openPage(page, { width = 1600, height = 1600 } = {}) {
   const close = async () => {
     ws.close()
     proc.kill()
-    server.close()
     await sleep(300)
     try { fs.rmSync(profile, { recursive: true, force: true }) } catch {}
+  }
+  return { send, evaluate, close }
+}
+
+/** serves `page` at "/" and any repo file by its path; opens it in headless Chrome. Returns { evaluate, send, close } */
+export async function openPage(page, { width = 1600, height = 1600 } = {}) {
+  const server = http.createServer((req, res) => {
+    const url = decodeURIComponent(new URL(req.url, "http://x").pathname)
+    if (url === "/") return res.writeHead(200, { "content-type": "text/html" }).end(page)
+    const file = path.join(root, url)
+    if (!file.startsWith(root) || !fs.existsSync(file)) return res.writeHead(404).end()
+    res.writeHead(200, { "content-type": types[path.extname(file)] || "application/octet-stream" })
+    fs.createReadStream(file).pipe(res)
+  })
+  await new Promise((r) => server.listen(0, "127.0.0.1", r))
+  const base = `http://127.0.0.1:${server.address().port}/`
+
+  const chromeTab = await launch()
+  const { send, evaluate } = chromeTab
+  const close = async () => {
+    await chromeTab.close()
+    server.close()
   }
   try {
     await send("Page.enable")
