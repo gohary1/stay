@@ -67,8 +67,8 @@ the four v60 steps in `ourCorner.steps` — confirm with client before launch).
 ### Logo
 
 `public/images/brand/logo-mark.png` is the logo with the white background removed. It's drawn as a CSS mask, so it takes
-any text colour (roast on cream, cream on dark). The original is `logo.png`. The single letters
-(`s.png`, `t.png`, `a.png`, `y.png`, `dot.png`) are kept for later animation work.
+any text colour (roast on cream, cream on dark). The original `logo.png` and the single letters
+(`s.png`, `t.png`, `a.png`, `y.png`, `dot.png`) are kept in `design/source-images/brand/` (not served).
 To swap in an SVG: replace the file and update the `logo-mask` utility in `app/globals.css` (and the
 aspect ratio in `components/ui/Logo.tsx`).
 
