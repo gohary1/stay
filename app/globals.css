@@ -212,6 +212,46 @@
   .hero-cup__canvas[data-shown] {
     opacity: 1;
   }
+  /* still image first, the live 3D cup fades in on top once it has drawn (HeroCup.tsx).
+     Both fill the same square, so the cup doesn't move. The still stays under the live cup while it
+     fades in (fading both at once would make the cup see-through halfway), then hides. */
+  .hero-cup__still,
+  .hero-cup__live {
+    position: absolute;
+    inset: 0;
+  }
+  .hero-cup__still {
+    pointer-events: none;
+    transition: opacity 0s linear 0.45s;
+  }
+  .hero-cup__still img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    user-select: none;
+  }
+  .hero-cup__live {
+    opacity: 0;
+    pointer-events: none; /* no dragging an invisible cup */
+    transition: opacity 0.4s ease-out;
+  }
+  .hero-cup__canvas[data-live] .hero-cup__live {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .hero-cup__canvas[data-live] .hero-cup__still {
+    opacity: 0;
+  }
+  /* devices that keep the still: nothing to drag */
+  .hero-cup[data-still-only] .hero-caption {
+    display: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hero-cup__still,
+    .hero-cup__live {
+      transition: none;
+    }
+  }
 
   .hero-sticker {
     position: absolute;

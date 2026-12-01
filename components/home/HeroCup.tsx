@@ -18,12 +18,43 @@ const noSubscribe = () => () => {}
 const cupLookAtLoad = () => JSON.stringify(heroCupLook(heroTuningDefaults, window.innerWidth))
 
 /**
- * The 3D stay. cup, standing in front of the hero headline.
+ * Does this device get the live 3D cup? Mouse devices (desktop): always. Touch-first devices
+ * (phones, tablets): only when none of these say "go easy" — each is read only if the browser has it
+ * (Safari has none of the first three, and reports 4 or 8 cores, so iPhones get the 3D):
+ * data saver on, a 2g/3g connection, under 4 GB of memory, under 4 processor cores.
+ */
+type Nav = Navigator & { connection?: { saveData?: boolean; effectiveType?: string }; deviceMemory?: number }
+function wants3D() {
+  if (!matchMedia("(pointer: coarse)").matches) return true
+  const n = navigator as Nav
+  if (n.connection?.saveData) return false
+  if (n.connection?.effectiveType && ["slow-2g", "2g", "3g"].includes(n.connection.effectiveType)) return false
+  if (typeof n.deviceMemory === "number" && n.deviceMemory < 4) return false
+  if (typeof n.hardwareConcurrency === "number" && n.hardwareConcurrency > 0 && n.hardwareConcurrency < 4) return false
+  return true
+}
+/** "3d-now" (desktop: as soon as the preloader has lifted), "3d-later" (capable touch device: also waits for
+ *  the page to finish loading), "still" (still only); "" on the server */
+const cupModeAtLoad = () => (!wants3D() ? "still" : matchMedia("(pointer: coarse)").matches ? "3d-later" : "3d-now")
+
+/** the still images: rendered from the 3D scene by scripts/render-cup-still.mjs (same look per screen width) */
+const still = (look: string, a: number, b: number) =>
+  `/images/hero/cup-still-${look}-${a}.webp ${a}w, /images/hero/cup-still-${look}-${b}.webp ${b}w`
+
+/**
+ * The stay. cup, standing in front of the hero headline: a still image first, then the live 3D cup.
+ *
+ * Still first: a picture of the cup's first 3D frame (scripts/render-cup-still.mjs) is in the page's HTML,
+ * so it shows straight away and the entrance plays with it. The live cup then loads (desktop: as soon as the
+ * preloader has lifted; phones / tablets: also after the page has loaded, and only on capable devices,
+ * see wants3D) and, once it has
+ * drawn its first frame, fades in on top of the still over 0.4 s (same box, same framing, so nothing moves);
+ * then the still is hidden. Devices that don't get the 3D keep the still.
  * All cup behaviour (drag, sloshing coffee, phone tilt, swipe-vs-scroll) lives in
  * components/three/stay-cup-scene.js — don't add controls, lights or touch-action around it.
  * The box (.hero-cup) has its final size from the first paint, so nothing shifts when the cup arrives.
  *
- * Entrance ("the flight"): once the cup has loaded (onReady) and the preloader has lifted
+ * Entrance ("the flight"): once the still image is decoded and the preloader has lifted
  * (html.preloader-wait is gone), the drawing area starts small at the bottom middle of the screen,
  * grows, then glides up into its place in the box while shrinking back to its normal size.
  * All its numbers live in components/home/cup-entrance.ts (playCupEntrance).
@@ -37,9 +68,15 @@ export function HeroCup() {
   const loadLook = useSyncExternalStore(noSubscribe, cupLookAtLoad, () => "")
   const [override, setOverride] = useState<CupLook | null>(null)
   const cup: CupLook | null = override ?? (loadLook ? (JSON.parse(loadLook) as CupLook) : null)
-  const [ready, setReady] = useState(false)
+  const mode = useSyncExternalStore(noSubscribe, cupModeAtLoad, () => "")
+  // the 3D starts once the preloader has lifted (setting it up blocks the page for ~1 s, which would stop the
+  // preloader from finishing in time); phones / tablets also wait for the page to finish loading
+  const [later, setLater] = useState(false)
+  const [stillReady, setStillReady] = useState(false)
+  const [live, setLive] = useState(false)
   const [shown, setShown] = useState(false)
   const canvas = useRef<HTMLDivElement>(null)
+  const stillImg = useRef<HTMLImageElement>(null)
   const flown = useRef(false)
   // the entrance's numbers per screen size + playback speed (the dev panel can change both, then replay)
   const entrance = useRef<CupEntranceTuning>(cupEntranceDefaults)
@@ -87,8 +124,53 @@ export function HeroCup() {
     }
   }, [play])
 
+  // the still is decoded (the preloader also waits for it): the entrance can play with it
   useEffect(() => {
-    if (!ready || flown.current) return
+    const img = stillImg.current
+    if (!img) return
+    let gone = false
+    img
+      .decode()
+      .catch(() => {})
+      .then(() => !gone && setStillReady(true))
+    return () => {
+      gone = true
+    }
+  }, [])
+
+  // start the 3D: after the preloader (desktop), + after the page has loaded and the browser is idle (phones)
+  useEffect(() => {
+    if (mode !== "3d-now" && mode !== "3d-later") return
+    const root = document.documentElement
+    let idle = 0
+    let mo: MutationObserver | null = null
+    const go = () => setLater(true)
+    const next = () => {
+      if (mode === "3d-now") return go()
+      idle = typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(go, { timeout: 1500 }) : window.setTimeout(go, 200)
+    }
+    const afterPreloader = () => {
+      if (!root.classList.contains("preloader-wait")) return next()
+      mo = new MutationObserver(() => {
+        if (root.classList.contains("preloader-wait")) return
+        mo?.disconnect()
+        next()
+      })
+      mo.observe(root, { attributes: true, attributeFilter: ["class"] })
+    }
+    if (mode === "3d-now" || document.readyState === "complete") afterPreloader()
+    else window.addEventListener("load", afterPreloader, { once: true })
+    return () => {
+      window.removeEventListener("load", afterPreloader)
+      mo?.disconnect()
+      if (typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idle)
+      window.clearTimeout(idle)
+    }
+  }, [mode])
+  const load3D = later
+
+  useEffect(() => {
+    if (!stillReady || flown.current) return
     const root = document.documentElement
 
     const start = () => {
@@ -96,6 +178,9 @@ export function HeroCup() {
       if (!el || flown.current) return
       flown.current = true
       setShown(true)
+      // the preloader's deadline lifted the curtain before this code could run, and already faded the
+      // cup in, in place: no flight on top of that
+      if (root.classList.contains("preloader-late")) return
       play()
     }
 
@@ -111,14 +196,34 @@ export function HeroCup() {
     })
     mo.observe(root, { attributes: true, attributeFilter: ["class"] })
     return () => mo.disconnect()
-  }, [ready, play])
+  }, [stillReady, play])
 
   return (
-    <div className="hero-cup" data-anim="hero-cup">
+    <div className="hero-cup" data-anim="hero-cup" data-still-only={mode === "still" || undefined}>
       <span className="sr-only">{model.alt}</span>
 
-      <div ref={canvas} className="hero-cup__canvas" data-shown={shown || undefined}>
-        {cup && (
+      <div ref={canvas} className="hero-cup__canvas" data-shown={shown || undefined} data-live={live || undefined}>
+        {/* the still: the 3D cup's first frame, per look (phone + tablet / laptop / big screen, like hero-tuning.ts) */}
+        <picture className="hero-cup__still">
+          <source media="(min-width: 2000px)" srcSet={still("big", 768, 1536)} sizes="31vw" />
+          <source media="(min-width: 1024px)" srcSet={still("laptop", 480, 960)} sizes="31vw" />
+          {/* decorative (alt=""): the cup's description is the sr-only text above */}
+          <img
+            ref={stillImg}
+            src="/images/hero/cup-still-phone-480.webp"
+            srcSet={still("phone", 480, 960)}
+            sizes="(min-width: 768px) 39vw, 86vw"
+            width={960}
+            height={960}
+            alt=""
+            fetchPriority="high"
+            decoding="async"
+            draggable={false}
+          />
+        </picture>
+
+        {cup && load3D && (
+          <div className="hero-cup__live">
           <StayCup
             src={model.src}
             background={null}
@@ -128,12 +233,12 @@ export function HeroCup() {
             tiltStrength={cup.tiltStrength}
             autoReturn={cup.autoReturn}
             onReady={() => {
-              setReady(true)
-              // tells the preloader the cup is in (components/layout/preloader-engine.ts)
-              window.dispatchEvent(new Event("stay:cup-ready"))
+              // fade in once the first frame is on screen (two frames later)
+              requestAnimationFrame(() => requestAnimationFrame(() => setLive(true)))
             }}
             tiltButtonClassName="absolute bottom-1 left-1/2 inline-flex min-h-10 -translate-x-1/2 cursor-pointer items-center whitespace-nowrap rounded-full border-[1.5px] border-roast bg-cream px-4 font-sans text-[13px] font-bold leading-none text-roast transition-colors hover:bg-roast hover:text-cream pointer-fine:hidden"
           />
+          </div>
         )}
       </div>
 

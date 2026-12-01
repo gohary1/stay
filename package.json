@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "render:cup-still": "node scripts/render-cup-still.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

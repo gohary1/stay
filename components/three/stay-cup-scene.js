@@ -267,7 +267,9 @@ export function createStayCup(container, url, opts = {}) {
     }
     // let the graphics card prepare the cup's materials in the background first (no page freeze), then show it
     pivot.visible = false;
-    const show = () => { if (disposed) return; pivot.visible = true; state.ready = true; if (o.onReady) o.onReady(); };
+    // the scene clock restarts at 0 when the cup appears, so its first frame is always the same pose
+    // (the ice's idle wobble follows this clock; the hero's still image is rendered at time 0)
+    const show = () => { if (disposed) return; pivot.visible = true; state.time = 0; state.ready = true; if (o.onReady) o.onReady(); };
     if (renderer.compileAsync) warmUp(model).then(show, show);
     else show();
   });

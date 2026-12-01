@@ -54,6 +54,21 @@ The hero shows `public/models/stay_cup_animated.glb` (path set in `content/home.
   around them; tune with the `coffeeBrightness` and `exposure` props only.
 - The canvas uses `touch-action: none`, so on phones the blob is capped at 300px wide to leave room to scroll past.
 
+### Hero cup: still image first
+
+The hero shows a still picture of the cup straight away (`public/images/hero/cup-still-*.webp`), then fades
+to the live 3D cup once it has loaded: desktop as soon as the preloader lifts, phones / tablets after the
+page has loaded and only on capable devices (not with data saver on, a 2g/3g connection, under 4 GB of
+memory or under 4 processor cores). Devices that skip the 3D keep the still.
+The stills are rendered from the real 3D scene, so they match its first frame. **Re-render them whenever
+the cup GLB, `stay-cup-scene.js` or the cup look in `components/home/hero-tuning.ts` change:**
+
+```
+npm run render:cup-still
+```
+
+(needs Google Chrome; no extra packages.)
+
 ### Our corner 3D pour
 
 The "our corner" roast stage plays `public/models/stay_pour_animated_v6.glb` (copy in `content/home.ts` → `ourCorner.pour`,
