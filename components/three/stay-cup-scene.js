@@ -9,6 +9,9 @@
 // - Light when idle: once everything has settled it draws 30 frames a second (full rate again on any input), skips the
 //   floating-ice check while upright, checks only ~135 outer points per ice cube, and doesn't re-check the
 //   see-through materials' settings every frame.
+// - Sharp, and adapts: it draws at the screen's full pixel ratio (up to maxPixelRatio, 3 = every pixel of a phone
+//   screen). If the frame rate stays under minFps for 2 s while the cup is moving, it steps the pixel ratio down
+//   (3 → 2.5 → 2 → 1.75 → 1.5 → 1.25 → 1) and steps back up once it runs smoothly again (adaptiveResolution).
 // This copy (stay. repo) is the master: after changing it, copy it to F:\blender\stay_cup\web\.
 //
 // usage:  const app = createStayCup(containerElement, '/models/stay_cup_animated.glb', { background: '#FCFCE4' });
@@ -116,10 +119,20 @@ export function createStayCup(container, url, opts = {}) {
     mouseLean: true,                        // desktop: lean + turn towards the mouse anywhere on the page
     mouseLeanDeg: 14,                       // most the cup leans towards the mouse, in degrees
     mouseTurnDeg: 28,                       // most the cup turns (label follows the mouse), in degrees
+    maxPixelRatio: 3,                       // sharpest it draws: 3 = every pixel of a 3x phone screen (the screen's own ratio if lower)
+    adaptiveResolution: true,               // step the pixel ratio down when frames get slow, back up when smooth again
+    minFps: 50,                             // under this for 2 s (while moving) = step down
     ...opts,
   };
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: o.background == null });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  // pixel ratio: start at the screen's own (up to maxPixelRatio); the adaptive steps below can lower it
+  const topRatio = Math.max(0.5, Math.min(window.devicePixelRatio || 1, o.maxPixelRatio));
+  const ratioSteps = [topRatio, ...[2.5, 2, 1.75, 1.5, 1.25, 1].filter((r) => r < topRatio - 0.01)];
+  let ratioAt = 0;
+  renderer.setPixelRatio(topRatio);
+  // the see-through plastic first draws what's behind it into an off-screen image; that image is sized from the
+  // drawing size x pixel ratio, so the refraction is always as sharp as the rest of the cup (1 = full size)
+  renderer.transmissionResolutionScale = 1;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = o.exposure;
@@ -269,7 +282,7 @@ export function createStayCup(container, url, opts = {}) {
     pivot.visible = false;
     // the scene clock restarts at 0 when the cup appears, so its first frame is always the same pose
     // (the ice's idle wobble follows this clock; the hero's still image is rendered at time 0)
-    const show = () => { if (disposed) return; pivot.visible = true; state.time = 0; state.ready = true; if (o.onReady) o.onReady(); };
+    const show = () => { if (disposed) return; pivot.visible = true; state.time = 0; state.ready = true; fps.shownAt = performance.now(); if (o.onReady) o.onReady(); };
     if (renderer.compileAsync) warmUp(model).then(show, show);
     else show();
   });
@@ -608,11 +621,47 @@ export function createStayCup(container, url, opts = {}) {
   const wake = (ms = 0) => { state.calm = 0; state.idle = false; fullUntil = Math.max(fullUntil, performance.now() + ms); };
   const onBoost = (e) => wake(Number(e.detail) || 0);
   window.addEventListener('stay:cup-boost', onBoost);
+
+  // ---- adaptive resolution ----
+  // Only frames drawn at full rate count (the deliberate 30 fps at rest is not "slow"), and not the first second
+  // after the cup appears. Under minFps over 2 s: one step down. 4 s at minFps or better: one step back up, unless
+  // that step failed recently (it waits 10 s, then 20 s, 40 s… after each failure, so it doesn't flip back and forth).
+  const fps = { frames: 0, since: 0, okSince: 0, wait: new Map(), blockedUntil: new Map(), shownAt: 0, count: 0, countSince: 0, now: 0 };
+  function setRatioStep(i, now) {
+    ratioAt = i; renderer.setPixelRatio(ratioSteps[i]);
+    fps.frames = 0; fps.since = now; fps.okSince = now;
+  }
+  function adapt(now, full, gap) {
+    if (!o.adaptiveResolution || ratioSteps.length < 2 || !state.ready) return;
+    if (!full || gap > 250 || now - fps.shownAt < 1000) { fps.frames = 0; fps.since = now; fps.okSince = now; return; }
+    fps.frames++;
+    const span = now - fps.since;
+    if (span < 2000) return;
+    const rate = (fps.frames * 1000) / span;
+    if (rate < o.minFps) {
+      if (ratioAt < ratioSteps.length - 1) {
+        const w = fps.wait.get(ratioAt) || 10000;            // this step failed: wait longer before trying it again
+        fps.blockedUntil.set(ratioAt, now + w); fps.wait.set(ratioAt, w * 2);
+        setRatioStep(ratioAt + 1, now);
+      } else { fps.frames = 0; fps.since = now; }
+      fps.okSince = now;
+    } else {
+      fps.frames = 0; fps.since = now;                       // next 2 s window
+      if (now - fps.okSince >= 4000 && ratioAt > 0 && now >= (fps.blockedUntil.get(ratioAt - 1) || 0)) setRatioStep(ratioAt - 1, now);
+    }
+  }
+
   const loop = (t) => {
-    if (state.idle && performance.now() > fullUntil && t - lastFrame < 1000 / 30 - 4) return;
+    const now = performance.now();
+    const full = !(state.idle && now > fullUntil);
+    if (!full && t - lastFrame < 1000 / 30 - 4) return;
+    const gap = t - lastFrame;
     lastFrame = t;
     let dt; if (timer) { timer.update(t); dt = timer.getDelta(); } else dt = clock.getDelta();
     step(Math.min(dt, 1 / 20)); render();
+    adapt(now, full, gap);
+    // frames per second over the last second (for the ?debug=1 label)
+    fps.count++; if (now - fps.countSince >= 1000) { fps.now = (fps.count * 1000) / (now - fps.countSince); fps.count = 0; fps.countSince = now; }
   };
   renderer.setAnimationLoop(loop);
   let io = null;
@@ -630,6 +679,8 @@ export function createStayCup(container, url, opts = {}) {
     setRotation(q) { state.q.copy(q); state.lastQ.copy(state.qTilt).multiply(q); state.lastInput = state.time; },
     enableTilt, tiltNeedsTap: () => needsTap && !state.tiltOn,
     boost: (ms) => wake(ms),                // full frame rate for the next ms (e.g. while the page animates the cup's box)
+    // what it draws at right now: pixel ratio (after any adaptive step) and frames per second (for a debug label)
+    stats: () => ({ pixelRatio: renderer.getPixelRatio(), fps: fps.now, maxPixelRatio: topRatio }),
     dispose() {
       disposed = true;
       renderer.setAnimationLoop(null); ro.disconnect(); if (io) io.disconnect(); window.removeEventListener('deviceorientation', onOrient);
