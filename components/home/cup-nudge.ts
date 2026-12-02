@@ -8,7 +8,8 @@
  * rest of the visit (sessionStorage). Any press cancels a nudge in progress at once.
  * Only on the live cup, never on the still. Reduced motion: no nudge, just the arrow, shown once, without fading.
  *
- * The "drag to turn me." caption's place, size and strength live here too (they're read by the CSS).
+ * The "drag to turn me." caption's and the "one more? we won't tell." sticker's place, size and strength live
+ * here too (they're read by the CSS).
  *
  * Dev: tune these live with ?tune=nudge, then "copy values" and paste them here.
  */
@@ -17,11 +18,11 @@ import { spaceEase, spaceEasingNames, type SpaceEasing } from "./the-space"
 
 export const cupNudgeDefaults = {
   /** seconds of nobody touching the cup, after the live cup appears, before the first nudge */
-  delay: 2,
+  delay: 1.1,
   /** how far the cup turns to the left, in degrees */
-  angle: 12,
+  angle: 18.5,
   /** seconds for one nudge, out and back */
-  duration: 1.4,
+  duration: 1.35,
   /** how the turn speeds up and slows down (the site's easing presets) */
   easing: "smooth" as SpaceEasing,
   /** how many more times it may nudge after the first */
@@ -29,7 +30,7 @@ export const cupNudgeDefaults = {
   /** seconds between nudges */
   gap: 6,
   /** the ↻ arrow's size, px */
-  arrowSize: 34,
+  arrowSize: 16,
   /** the arrow's position: from the middle of the cup box, as % of the box's width (−: left) … */
   arrowX: -30,
   /** … and % of its height (−: up) */
@@ -38,15 +39,68 @@ export const cupNudgeDefaults = {
   arrowOpacity: 0.85,
   // the "drag to turn me." caption under the cup (always there while the cup can be dragged)
   /** move it left (−) or right (+), px */
-  captionX: 0,
+  captionX: 6,
   /** move it up (−) or down (+), px */
   captionY: 0,
   /** text size, px (the little arrow grows with it) */
-  captionSize: 14,
+  captionSize: 11.5,
   /** how strong it is (0–1; 1 = as designed) */
   captionOpacity: 1,
+  // the "one more? we won't tell." sticker beside the cup. Moves on top of its own place for each screen size
+  // (phones put it lower), so 0 / 0 / 1 = as designed everywhere.
+  /** move it left (−) or right (+), px */
+  stickerX: 17,
+  /** move it up (−) or down (+), px */
+  stickerY: 33,
+  /** size (1 = as designed) */
+  stickerScale: 0.75,
+  /** tilt, degrees (+: clockwise) */
+  stickerTilt: 24,
+  /** how strong it is (0–1) */
+  stickerOpacity: 0.8,
 }
 export type CupNudge = typeof cupNudgeDefaults
+
+/**
+ * The arrow, caption and sticker differ per screen size (the cup nudge's timing above is the same everywhere).
+ * `cupNudgeDefaults` above is the laptop set (also tablets); these two replace the screen-dependent bits:
+ *   phone     < 768px
+ *   desktop   ≥ DESKTOP_FROM px (the same switch point as the big-screen hero look in hero-tuning.ts)
+ */
+export const cupNudgePhone: Partial<CupNudge> = {
+  arrowSize: 22,
+  captionX: -2,
+  captionY: -29,
+  stickerX: 39,
+  stickerY: -57,
+  stickerScale: 1,
+  stickerTilt: 24,
+  stickerOpacity: 0.8,
+}
+export const cupNudgeDesktop: Partial<CupNudge> = {
+  arrowSize: 17,
+  captionX: 7,
+  captionY: -37,
+  stickerX: 1,
+  stickerY: 66,
+  stickerScale: 1,
+  stickerTilt: 17,
+  stickerOpacity: 0.7,
+}
+const DESKTOP_FROM = 1862
+
+/** the CSS that sets the arrow / caption / sticker variables per screen size (a <style> in HeroCup.tsx) */
+export function cupNudgeCss(): string {
+  const set = (o: Partial<CupNudge>) =>
+    Object.entries(cupNudgeCssVars({ ...cupNudgeDefaults, ...o }))
+      .map(([k, v]) => `${k}:${v}`)
+      .join(";")
+  return (
+    `.hero-cup{${set({})}}` +
+    `@media (max-width:767.98px){.hero-cup{${set(cupNudgePhone)}}}` +
+    `@media (min-width:${DESKTOP_FROM}px){.hero-cup{${set(cupNudgeDesktop)}}}`
+  )
+}
 export const nudgeEasingNames = spaceEasingNames
 
 /** the values the CSS reads (set on .hero-cup) */
@@ -60,6 +114,11 @@ export function cupNudgeCssVars(t: CupNudge): Record<string, string> {
     "--caption-y": `${t.captionY}px`,
     "--caption-size": `${t.captionSize}px`,
     "--caption-opacity": String(t.captionOpacity),
+    "--sticker-x": `${t.stickerX}px`,
+    "--sticker-y": `${t.stickerY}px`,
+    "--sticker-scale": String(t.stickerScale),
+    "--sticker-tilt": `${t.stickerTilt}deg`,
+    "--sticker-opacity": String(t.stickerOpacity),
   }
 }
 

@@ -11,7 +11,7 @@ export const announcementBarDefaults = {
   /** the ticker (/menu): seconds for one full loop. Higher = slower */
   tickerSeconds: 45,
   /** how far the → nudges right on hover, px */
-  nudge: 6,
+  nudge: 12,
 }
 export type AnnouncementBarTuning = typeof announcementBarDefaults
 

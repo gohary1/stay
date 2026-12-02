@@ -31,7 +31,7 @@ export function Hero() {
   const lines = [words.slice(0, 2).join(" "), words.slice(2, -1).join(" "), words.at(-1)]
 
   return (
-    <section aria-labelledby="hero-title" data-anim="hero" className="hero relative isolate flex items-center overflow-hidden">
+    <section aria-labelledby="hero-title" data-anim="hero" className="hero relative isolate flex items-center">
       {/* layout numbers per screen size from hero-tuning.ts (cup size/offset, headline size/spacing, floaters) */}
       <style dangerouslySetInnerHTML={{ __html: heroTuningCss(heroTuningDefaults) }} />
       {stillSets.map((s) => (

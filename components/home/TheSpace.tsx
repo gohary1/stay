@@ -43,8 +43,22 @@ export function TheSpace() {
 
     let x = NaN
     let shownP = NaN
+    let fits = false
+    // do all the photos already fit on screen? then there is nothing to scroll through: no pin, no guide
+    const measure = () => {
+      const nowFits = row.offsetWidth - scroller.clientWidth <= 2
+      if (nowFits === fits) return
+      fits = nowFits
+      sectionRef.current?.toggleAttribute("data-fits", fits)
+      pin.toggleAttribute("data-nav-hide", !fits && !motion.matches)
+      if (fits) {
+        row.style.transform = ""
+        x = NaN
+      }
+      shownP = NaN
+    }
     const update = () => {
-      if (motion.matches) return
+      if (motion.matches || fits) return
       const len = pin.offsetHeight - stage.offsetHeight
       const p = len > 0 ? clamp01(-pin.getBoundingClientRect().top / len) : 0
       // the guide: its bar fills as you go, and it fades out once the last photo is in
@@ -66,7 +80,7 @@ export function TheSpace() {
     const setMode = () => {
       const reduced = motion.matches
       // pinned: the nav stays out of the way while the stage fills the screen (Nav.tsx)
-      pin.toggleAttribute("data-nav-hide", !reduced)
+      pin.toggleAttribute("data-nav-hide", !reduced && !fits)
       // reduced motion: the row is a normal scroll area, reachable by keyboard
       if (reduced) {
         scroller.setAttribute("tabindex", "0")
@@ -77,8 +91,16 @@ export function TheSpace() {
       shownP = NaN
       update()
     }
+    measure()
     setMode()
     motion.addEventListener("change", setMode)
+    // photos change size with the screen, so check again whenever the row or its box resizes
+    const ro = new ResizeObserver(() => {
+      measure()
+      update()
+    })
+    ro.observe(row)
+    ro.observe(scroller)
 
     // only runs while the section is on (or near) the screen
     let raf = 0
@@ -119,6 +141,7 @@ export function TheSpace() {
       gone = true
       offTune?.()
       io.disconnect()
+      ro.disconnect()
       cancelAnimationFrame(raf)
       motion.removeEventListener("change", setMode)
     }
@@ -172,7 +195,7 @@ export function TheSpace() {
           </div>
 
           {/* the guide: tells you to keep scrolling (the row moves as you scroll down), with a bar that
-              fills as you go. Decorative: the photos are all reachable without it. */}
+              fills as you go. Hidden (data-fits on the section) when every photo already fits on screen. Decorative: the photos are all reachable without it. */}
           <Container>
             <div ref={guideRef} className="space-guide" aria-hidden="true">
               <span className="space-guide__track">

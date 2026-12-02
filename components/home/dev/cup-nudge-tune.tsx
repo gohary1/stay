@@ -2,7 +2,7 @@
 
 /**
  * DEV ONLY — the "cup nudge" group in the shared tuning panel (?tune=nudge): the idle nudge, its ↻ arrow,
- * and the "drag to turn me." caption under the cup.
+ * the "drag to turn me." caption under the cup, and the "one more? we won't tell." sticker beside it.
  * HeroCup.tsx loads this file only inside a NODE_ENV === "development" check when the URL has ?tune,
  * so none of it ships. Values → components/home/cup-nudge.ts (cupNudgeDefaults).
  * Arrow changes show at once; timing / angle / ease apply from the next nudge ("▶ nudge again" starts over now,
@@ -28,7 +28,7 @@ export function registerNudgeTuning(api: NudgeTuneApi): () => void {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) api.set(load(JSON.parse(raw)))
   } catch {}
-  return registerTuneGroup({ id: "nudge", title: "cup nudge + drag caption", render: () => <NudgeGroup api={api} /> })
+  return registerTuneGroup({ id: "nudge", title: "cup nudge, caption + sticker", render: () => <NudgeGroup api={api} /> })
 }
 
 type NumKey = Exclude<keyof CupNudge, "easing">
@@ -52,6 +52,13 @@ const caption: Row[] = [
   { key: "captionSize", label: "text size", min: 10, max: 24, step: 0.5, unit: "px" },
   { key: "captionOpacity", label: "opacity", min: 0.1, max: 1, step: 0.05 },
 ]
+const sticker: Row[] = [
+  { key: "stickerX", label: "left/right", note: "from its place", min: -300, max: 300, step: 1, unit: "px" },
+  { key: "stickerY", label: "up/down", note: "from its place", min: -300, max: 300, step: 1, unit: "px" },
+  { key: "stickerScale", label: "size", min: 0.5, max: 1.8, step: 0.05, unit: "×" },
+  { key: "stickerTilt", label: "tilt", min: -25, max: 25, step: 0.5, unit: "°" },
+  { key: "stickerOpacity", label: "opacity", min: 0.1, max: 1, step: 0.05 },
+]
 
 function NudgeGroup({ api }: { api: NudgeTuneApi }) {
   const [values, setValues, reset] = useStoredValues(STORAGE_KEY, cupNudgeDefaults, load)
@@ -70,6 +77,8 @@ function NudgeGroup({ api }: { api: NudgeTuneApi }) {
       {arrow.map(row)}
       <SubHeading>“drag to turn me.” caption</SubHeading>
       {caption.map(row)}
+      <SubHeading>“one more? we won’t tell.” sticker</SubHeading>
+      {sticker.map(row)}
       <GroupButtons values={values} onReset={reset}>
         <button type="button" onClick={() => api.replay()} className={`${pillButton} bg-roast text-cream`}>
           ▶ nudge again

@@ -123,6 +123,15 @@
     /* fill the screen below the sticky nav (80px phones, 92px from 640px)
        and the announcement bar (--bar-h, 0 once it's closed) */
     min-height: calc(100svh - 80px - var(--bar-h, 0px));
+    overflow: hidden;
+  }
+  /* the cup's entrance flight (HeroCup.tsx sets this until it has landed): the cup comes up from below, so let it
+     out past the bottom edge and draw it over the "why stay" band. Sideways stays clipped (no horizontal
+     scrollbar); the floaters keep their own clip (.hero-floaters). Under the nav (z-30) and the progress line (z-20). */
+  .hero[data-cup-flight] {
+    overflow-x: clip;
+    overflow-y: visible;
+    z-index: 15;
   }
   @media (min-width: 640px) {
     .hero {
@@ -279,13 +288,18 @@
     display: none;
   }
 
+  /* "one more? we won't tell.": nudge, size, tilt and strength from cup-nudge.ts (--sticker-*, dev: ?tune=nudge),
+     on top of its place per screen size below */
   .hero-sticker {
     position: absolute;
     z-index: 1;
     top: 4%;
     right: -18%;
     max-width: 11ch;
-    rotate: 7deg;
+    translate: var(--sticker-x, 0px) var(--sticker-y, 0px);
+    rotate: var(--sticker-tilt, 7deg);
+    scale: var(--sticker-scale, 1);
+    opacity: var(--sticker-opacity, 1);
     pointer-events: none;
     border-radius: 28px 36px 30px 40px;
     background: var(--color-roast);
@@ -296,6 +310,26 @@
     font-size: clamp(19px, 1.6vw, 24px);
     line-height: 1.05;
     text-align: center;
+  }
+  /* the cup is thinking it: two little bubbles trailing off the sticker, like a thought bubble */
+  .hero-sticker::before,
+  .hero-sticker::after {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    background: var(--color-roast);
+  }
+  .hero-sticker::before {
+    left: 10%;
+    bottom: -0.55rem;
+    width: 0.7rem;
+    height: 0.7rem;
+  }
+  .hero-sticker::after {
+    left: 2%;
+    bottom: -1.1rem;
+    width: 0.4rem;
+    height: 0.4rem;
   }
 
   /* "drag to turn me.": place, size and strength from cup-nudge.ts (--caption-*, dev: ?tune=nudge) */
@@ -334,6 +368,8 @@
   /* floating toppers / ice / beans */
   .hero-floaters {
     opacity: var(--hero-floater-opacity, 1);
+    /* fills the hero (inset-0): same clip as the hero's own, so they never spill out during the cup's flight */
+    overflow: clip;
   }
   .hero-floater {
     transform: translate3d(
@@ -376,7 +412,9 @@
       top: 40%;
       right: -16%;
       font-size: 16px;
-      max-width: 9ch;
+      /* wide enough that no line holds a single word: "one more?" / "we won't tell." */
+      max-width: 15ch;
+      text-wrap: balance;
       padding: 0.45rem 0.75rem 0.5rem;
     }
   }
@@ -1136,6 +1174,21 @@
   .space-guide__label--scroll .space-guide__arrow {
     animation: space-guide-bob 1.4s ease-in-out infinite;
   }
+  /* every photo already fits on screen (TheSpace.tsx sets data-fits): no pinned scroll, no guide */
+  .space[data-fits] {
+    padding-block: 4rem;
+  }
+  .space[data-fits] .space-pin,
+  .space[data-fits] .space-stage {
+    height: auto;
+  }
+  .space[data-fits] .space-stage {
+    position: static;
+    overflow: visible;
+  }
+  .space[data-fits] .space-guide {
+    display: none;
+  }
   .space-photo__cap {
     position: absolute;
     left: 14px;
@@ -1286,7 +1339,7 @@ html.bar-closed {
   }
   .bar-stamp:hover .bar-stamp__arrow,
   .bar-stamp:focus-visible .bar-stamp__arrow {
-    transform: translateX(var(--bar-nudge, 6px));
+    transform: translateX(var(--bar-nudge, 12px));
   }
   @media (max-width: 379px) {
     /* the narrowest phones: the words matter more than the icon */

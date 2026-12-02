@@ -1,11 +1,11 @@
 "use client"
 
 import dynamic from "next/dynamic"
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { hero } from "@/content/home"
 import { heroCupLook, heroTuningDefaults, type CupLook } from "./hero-tuning"
 import { cupEntranceAt, cupEntranceDefaults, playCupEntrance, type CupEntranceTuning } from "./cup-entrance"
-import { cupNudgeCssVars, cupNudgeDefaults, rememberCupDragged, startCupNudge, type CupNudge, type NudgeController } from "./cup-nudge"
+import { cupNudgeCss, cupNudgeCssVars, cupNudgeDefaults, rememberCupDragged, startCupNudge, type CupNudge, type NudgeController } from "./cup-nudge"
 import { wants3D } from "@/components/three/device-gate"
 import { cupStillSets, cupStillSrcSet, cupStillUrl } from "./cup-stills"
 import type { App } from "@/components/three/StayCup"
@@ -81,6 +81,8 @@ export function HeroCup() {
   // the entrance's numbers per screen size + playback speed (the dev panel can change both, then replay)
   const entrance = useRef<CupEntranceTuning>(cupEntranceDefaults)
   const rate = useRef(1)
+  // ends the "let the cup out over the next section" moment once the flight has landed
+  const flightTimer = useRef(0)
   // the idle nudge: its numbers (the dev panel can change them), the ↻ arrow, and what runs it
   const nudgeTuning = useRef<CupNudge>(cupNudgeDefaults)
   const nudgeArrow = useRef<HTMLSpanElement>(null)
@@ -102,7 +104,16 @@ export function HeroCup() {
     const anims = playCupEntrance(el, cupEntranceAt(entrance.current, window.innerWidth), rate.current)
     // the flight (and fade), slowed by the dev panel's rate, plus the little squash after landing (320 ms)
     const flight = Math.max(0, ...(anims ?? []).map((a) => (Number(a.effect?.getComputedTiming().endTime) || 0) / (a.playbackRate || 1)))
-    boost(flight ? flight + 320 / rate.current : 0)
+    const total = flight ? flight + 320 / rate.current : 0
+    boost(total)
+    // while it flies, the hero lets the cup out past its bottom edge and draws over the "why stay" band below
+    // (globals.css: .hero[data-cup-flight])
+    const heroEl = el.closest<HTMLElement>(".hero")
+    window.clearTimeout(flightTimer.current)
+    if (heroEl && total) {
+      heroEl.dataset.cupFlight = ""
+      flightTimer.current = window.setTimeout(() => delete heroEl.dataset.cupFlight, total + 50)
+    }
   }, [])
 
   // dev + ?tune: hand the panel what it needs to drive the cup
@@ -295,8 +306,9 @@ export function HeroCup() {
       className="hero-cup"
       data-anim="hero-cup"
       data-still-only={mode === "still" || undefined}
-      style={cupNudgeCssVars(cupNudgeDefaults) as CSSProperties}
     >
+      {/* arrow / caption / sticker numbers per screen size (cup-nudge.ts) */}
+      <style dangerouslySetInnerHTML={{ __html: cupNudgeCss() }} />
       <span className="sr-only">{model.alt}</span>
 
       <div ref={canvas} className="hero-cup__canvas" data-shown={shown || undefined} data-live={live || undefined}>

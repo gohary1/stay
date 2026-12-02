@@ -52,9 +52,9 @@ export type PreloaderTiming = {
 }
 
 export const preloaderDefaults: PreloaderTiming = {
-  letterDrop: 0.9,
-  letterStagger: 0.12,
-  dropDistance: 50,
+  letterDrop: 1,
+  letterStagger: 0.24,
+  dropDistance: 119,
   letterSquash: 25,
   letterEasing: "original",
   hopHeight: 30,
@@ -62,15 +62,15 @@ export const preloaderDefaults: PreloaderTiming = {
   hopStagger: 0.3,
   dotDropHeight: 400,
   dotBounces: 2,
-  dotDuration: 0.6,
+  dotDuration: 0.9,
   wordSquish: 15,
   curtainDuration: 0.65,
   curtainDepth: 14,
   curtainEasing: "original",
-  minShow: 1.4, // letters land at 1.38 s
-  readyCap: 1.6, // worst case: 1.6 + dot 0.6 + 0.09 + curtain 0.65 = 2.94 s
-  quoteDelay: 0.6,
-  fastMinShow: 0.85, // letters land at 0.83 s on repeat visits
+  minShow: 0.95, // letters land at ~1.8 s; the hard 3 s limit still squeezes the show if needed
+  readyCap: 1.95, // worst case is longer than the 3 s limit, so the engine squeezes it
+  quoteDelay: 0,
+  fastMinShow: 0.6,
   fastReadyCap: 0.9,
   fastSpeed: 0.6,
 }
