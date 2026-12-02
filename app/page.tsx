@@ -1,6 +1,7 @@
 import { cafeJsonLd } from "@/lib/jsonld"
 import { Nav } from "@/components/layout/Nav"
 import { Footer } from "@/components/layout/Footer"
+import { ScrollProgress } from "@/components/layout/ScrollProgress"
 import { Hero } from "@/components/home/Hero"
 import { WhyStay } from "@/components/home/WhyStay"
 import { Signatures } from "@/components/home/Signatures"
@@ -35,6 +36,8 @@ export default function Home() {
         <Visit />
       </main>
       <Footer />
+      {/* the progress line on the right edge (after the page, so the sections it measures are already there) */}
+      <ScrollProgress />
     </>
   )
 }

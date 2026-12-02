@@ -3,6 +3,7 @@
  * - curtainJump: a cream cover fades in, the page jumps instantly, the cover fades out.
  * - scrollPastFilm: the instant jump itself, with the film in "passing" mode (still frame, no text).
  * - installFilmLinks: same-page #links whose path crosses the film use the curtain (V60Film.tsx installs it).
+ * - jumpToSection: the same rules for anything else that jumps to a section (the scroll progress buttons).
  * Only link clicks are intercepted — wheel and touch scrolling are never blocked or taken over.
  * Uses Lenis (the site's smooth scroll) when it's there, so Lenis never glides from the old spot afterwards.
  */
@@ -73,6 +74,54 @@ export async function curtainJump(y: number, { fadeIn = 0.25, fadeOut = 0.3 } = 
 
 const docTop = (el: Element) => el.getBoundingClientRect().top + window.scrollY
 
+/** the film, while it's on the page (installFilmLinks): where it is and how the curtain plays */
+let filmLinks: {
+  film: HTMLElement
+  pinnedLength: () => number
+  timing: () => { fadeIn: number; fadeOut: number }
+} | null = null
+
+/**
+ * Where a jump to `el` lands, by the same rules as same-page #links:
+ * - toTop (the hero / the stay. logo) → the very top
+ * - the section that holds the film (#corner) → the very start of the film (intro showing)
+ * - anything else → its top, clear of the sticky nav
+ * `crosses`: getting there passes through the film's pinned part (→ curtain jump).
+ */
+export function jumpPlan(el: HTMLElement, toTop = false) {
+  const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+  const film = filmLinks?.film
+  const isCorner = !toTop && !!film && el.contains(film)
+  const y = toTop ? 0 : Math.min(max, Math.max(0, isCorner ? docTop(film!) : docTop(el) - NAV_OFFSET))
+  let crosses = false
+  if (filmLinks) {
+    const filmTop = docTop(filmLinks.film)
+    const filmEnd = filmTop + filmLinks.pinnedLength()
+    const from = window.scrollY
+    crosses = Math.max(from, y) > filmTop + 1 && Math.min(from, y) < filmEnd - 1
+  }
+  return { y, crosses, isCorner }
+}
+
+/**
+ * Goes to `el` the way a same-page #link does: a curtain jump when the way crosses the film, otherwise
+ * Lenis glides there. Then keyboard focus continues from there. Used by the #links below and by the
+ * scroll progress buttons (components/layout/ScrollProgress.tsx). Doesn't touch the URL.
+ */
+export function jumpToSection(el: HTMLElement, { toTop = false } = {}) {
+  const { y, crosses } = jumpPlan(el, toTop)
+  window.dispatchEvent(new Event("stay:jump")) // closes the phone menu (Nav.tsx)
+  if (crosses && filmLinks) void curtainJump(y, filmLinks.timing())
+  else {
+    const lenis = filmScroll.lenis
+    if (lenis && !reduced()) lenis.scrollTo(y)
+    else window.scrollTo({ top: y, behavior: reduced() ? "instant" : "smooth" })
+  }
+  // keyboard users continue from where they landed
+  if (!el.hasAttribute("tabindex") && !el.matches("a,button,input,select,textarea")) el.setAttribute("tabindex", "-1")
+  el.focus({ preventScroll: true })
+}
+
 /**
  * Catches clicks on same-page #links before Next.js and Lenis do (capture phase).
  * - Crossing the film's pinned part → curtain jump.
@@ -86,6 +135,7 @@ export function installFilmLinks(
   pinnedLength: () => number,
   timing: () => { fadeIn: number; fadeOut: number },
 ) {
+  filmLinks = { film, pinnedLength, timing }
   const onClick = (e: MouseEvent) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
     const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null
@@ -97,13 +147,7 @@ export function installFilmLinks(
     const el = toTop ? document.querySelector<HTMLElement>("[data-anim='hero']") : document.getElementById(decodeURIComponent(url.hash.slice(1)))
     if (!el) return
 
-    const filmTop = docTop(film)
-    const filmEnd = filmTop + pinnedLength()
-    const isCorner = !toTop && el.contains(film) // #corner (the section that holds the film)
-    const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
-    const y = toTop ? 0 : Math.min(max, Math.max(0, isCorner ? filmTop : docTop(el) - NAV_OFFSET))
-    const from = window.scrollY
-    const crosses = Math.max(from, y) > filmTop + 1 && Math.min(from, y) < filmEnd - 1
+    const { crosses, isCorner } = jumpPlan(el, toTop)
     if (!crosses && !isCorner && !toTop) return // not our business: Lenis glides as usual
 
     e.preventDefault()
@@ -111,17 +155,7 @@ export function installFilmLinks(
     const next = toTop ? url.pathname + url.search : url.hash
     if (toTop || window.location.hash === url.hash) history.replaceState(history.state, "", next)
     else history.pushState(history.state, "", next)
-    window.dispatchEvent(new Event("stay:jump")) // closes the phone menu (Nav.tsx)
-
-    if (crosses) void curtainJump(y, timing())
-    else {
-      const lenis = filmScroll.lenis
-      if (lenis && !reduced()) lenis.scrollTo(y)
-      else window.scrollTo({ top: y, behavior: reduced() ? "instant" : "smooth" })
-    }
-    // keyboard users continue from where they landed
-    if (!el.hasAttribute("tabindex") && !el.matches("a,button,input,select,textarea")) el.setAttribute("tabindex", "-1")
-    el.focus({ preventScroll: true })
+    jumpToSection(el, { toTop })
   }
 
   // back / forward between #links: the browser puts the page back instantly — take that spot directly
@@ -132,6 +166,7 @@ export function installFilmLinks(
   window.addEventListener("click", onClick, { capture: true })
   window.addEventListener("popstate", onPop)
   return () => {
+    if (filmLinks?.film === film) filmLinks = null
     window.removeEventListener("click", onClick, { capture: true })
     window.removeEventListener("popstate", onPop)
   }

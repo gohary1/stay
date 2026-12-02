@@ -24,6 +24,22 @@ export const hero = {
   sticker: "one more? we won't tell.",
 }
 
+/**
+ * The scroll progress line on the right edge (components/layout/ScrollProgress.tsx).
+ * Desktop shows a tick per section: hover shows `name`, a click goes there (like the nav links).
+ * `target`: the section, as a CSS selector. `top`: going there means the very top of the page.
+ */
+export const pageSections = {
+  label: "Page sections",
+  sections: [
+    { name: "the top", target: "[data-anim='hero']", top: true },
+    { name: "the house", target: "#story" },
+    { name: "signatures", target: "[data-anim='signatures']" },
+    { name: "our corner", target: "#corner" },
+    { name: "say hi", target: "[data-anim='footer']" },
+  ] as { name: string; target: string; top?: boolean }[],
+}
+
 export const whyStay = {
   label: "WHY STAY",
   statement:

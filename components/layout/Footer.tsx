@@ -84,7 +84,7 @@ function SocialRow() {
 export function Footer() {
   const year = new Date().getFullYear()
   return (
-    <footer className="bg-roast text-cream [&_:focus-visible]:outline-cream" data-anim="footer">
+    <footer className="bg-roast text-cream [&_:focus-visible]:outline-cream" data-anim="footer" data-tone="dark">
       <Container className="pb-6 pt-16">
         <div className="flex flex-col items-center gap-12 text-center md:grid md:grid-cols-3 md:items-start md:gap-8 md:text-left">
           {/* 1. brand */}

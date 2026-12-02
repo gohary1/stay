@@ -7,7 +7,8 @@ import { V60Film } from "./V60Film"
 export function OurCorner() {
   return (
     <section id="corner" aria-labelledby="corner-title" className="corner" data-anim="our-corner">
-      <div className="corner-band">
+      {/* data-tone="dark": the scroll progress line turns cream over this band (ScrollProgress.tsx) */}
+      <div className="corner-band" data-tone="dark">
         <V60Film />
       </div>
     </section>

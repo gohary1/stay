@@ -92,11 +92,16 @@ export function startCupNudge(app: App, box: HTMLElement, arrow: HTMLElement, tu
   let done = cupDraggedThisVisit()
   let fade: Animation | null = null
 
+  let arrowOn = false
+  let pressed = false // a finger / mouse button is down somewhere: never start a nudge then
   const showArrow = (ms: number) => {
     fade?.cancel()
+    arrowOn = true
     fade = arrow.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: "ease-out", fill: "forwards" })
   }
   const hideArrow = (ms: number) => {
+    if (!arrowOn) return
+    arrowOn = false
     fade?.cancel()
     if (!ms) {
       fade = null
@@ -109,8 +114,11 @@ export function startCupNudge(app: App, box: HTMLElement, arrow: HTMLElement, tu
     window.clearTimeout(timer)
     if (!done) timer = window.setTimeout(fire, seconds * 1000)
   }
+  /** may it nudge (again)? and how long to wait for the next one */
+  const more = () => played === 0 || (!reduced && played <= tuning().repeats)
+  const nextWait = () => (played === 0 ? tuning().delay : tuning().gap)
   const fire = () => {
-    if (done || running) return
+    if (done || running || pressed) return // pressed: the release starts the wait again
     if (!inView || document.hidden) {
       waiting = true
       return
@@ -121,6 +129,7 @@ export function startCupNudge(app: App, box: HTMLElement, arrow: HTMLElement, tu
     if (reduced) {
       // no motion: just the arrow, still, once (until the visitor drags)
       fade?.cancel()
+      arrowOn = true
       fade = arrow.animate([{ opacity: 1 }], { duration: 0, fill: "forwards" })
       return
     }
@@ -128,29 +137,37 @@ export function startCupNudge(app: App, box: HTMLElement, arrow: HTMLElement, tu
     showArrow(300)
     app.nudge({ angle: t.angle, duration: t.duration, ease: spaceEase(t.easing) }).then((finished) => {
       running = false
-      if (finished) hideArrow(450)
-      if (played <= t.repeats) schedule(t.gap)
+      hideArrow(finished ? 450 : 150) // (already hidden if a press cut it short)
+      if (!pressed && more()) schedule(nextWait())
     })
   }
 
-  // any press anywhere: cut a nudge in progress short (the scene hands its lean to the visitor), and count it as
-  // interaction, so the next nudge waits a full gap from now
+  // any press anywhere: cut a nudge in progress short at once (the scene hands its lean to the visitor) and hold
+  // off while the press lasts; letting go counts as interaction, so the next nudge waits a full delay / gap from then
   const onPress = () => {
+    pressed = true
+    window.clearTimeout(timer)
     if (done) return
     if (running) {
       app.cancelNudge()
       hideArrow(150)
     }
-    if (!reduced && played > 0 && played <= tuning().repeats) schedule(tuning().gap)
-    else if (played === 0) schedule(tuning().delay)
   }
-  window.addEventListener("pointerdown", onPress, { capture: true, passive: true })
+  const onRelease = () => {
+    if (!pressed) return
+    pressed = false
+    if (!done && !running && more()) schedule(nextWait())
+  }
+  const opts = { capture: true, passive: true } as const
+  window.addEventListener("pointerdown", onPress, opts)
+  window.addEventListener("pointerup", onRelease, opts)
+  window.addEventListener("pointercancel", onRelease, opts)
 
   const io = new IntersectionObserver(([en]) => {
     inView = en.isIntersecting
     if (inView && waiting) {
       waiting = false
-      schedule(tuning().delay)
+      schedule(nextWait())
     }
   })
   io.observe(box)
@@ -177,7 +194,9 @@ export function startCupNudge(app: App, box: HTMLElement, arrow: HTMLElement, tu
     stop() {
       done = true
       window.clearTimeout(timer)
-      window.removeEventListener("pointerdown", onPress, { capture: true })
+      window.removeEventListener("pointerdown", onPress, opts)
+      window.removeEventListener("pointerup", onRelease, opts)
+      window.removeEventListener("pointercancel", onRelease, opts)
       io.disconnect()
       if (running) app.cancelNudge()
       fade?.cancel()

@@ -1683,3 +1683,154 @@ html.lenis body {
     }
   }
 }
+
+/* ------------------------------------------------------------------
+   Scroll progress line (components/layout/ScrollProgress.tsx; settings: scroll-progress.ts, dev: ?tune=progress)
+   Desktop: a thin line on the right edge + a tick per section (real buttons; name on hover / focus).
+   Phones / tablets (under 1024px): a hair-thin 2px line only, nothing to touch.
+   --sp-ink is the line's colour: the fill colour on light sections, cream over dark bands ([data-shade="dark"]);
+   --sp-paper is the label's text colour. Only transform + opacity move. Under the nav (z-30), so its menu covers it.
+------------------------------------------------------------------- */
+@layer components {
+  .scroll-progress {
+    --sp-ink: var(--sp-fill, var(--color-roast));
+    --sp-paper: var(--color-cream);
+    position: fixed;
+    z-index: 20;
+    top: 50%;
+    right: var(--sp-edge, 24px);
+    width: var(--sp-w, 2px);
+    height: var(--sp-h, 40vh);
+    /* centred on the screen's height, and on its own distance from the edge */
+    translate: 50% -50%;
+    color: var(--sp-ink);
+    opacity: 1;
+    transition: opacity 0.6s ease-out;
+  }
+  .scroll-progress[data-shade="dark"] {
+    --sp-ink: var(--color-cream);
+    --sp-paper: var(--color-roast);
+  }
+  /* hidden while the preloader shows, fades in after */
+  html.preloader-wait .scroll-progress {
+    opacity: 0;
+    transition: none;
+  }
+
+  .scroll-progress__line {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 999px;
+    pointer-events: none;
+  }
+  /* the faint track */
+  .scroll-progress__line::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: currentColor;
+    opacity: var(--sp-track, 0.18);
+  }
+  .scroll-progress__fill {
+    position: absolute;
+    inset: 0;
+    background: currentColor;
+    transform: scaleY(0);
+    transform-origin: 50% 0;
+  }
+
+  .scroll-progress__nav,
+  .scroll-progress__nav ul {
+    position: absolute;
+    inset: 0;
+  }
+  /* each tick: a 28 × 16 px button (easy to hit, and two close sections don't overlap) with the short tick mark drawn in its middle */
+  .scroll-progress__tick {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 16px;
+    translate: -50% -50%;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .scroll-progress__tick[hidden] {
+    display: none;
+  }
+  .scroll-progress__tick::before {
+    content: "";
+    width: var(--sp-tick, 9px);
+    height: max(2px, var(--sp-w, 2px));
+    border-radius: 999px;
+    background: currentColor;
+    transition: transform 0.25s ease-out;
+  }
+  .scroll-progress__tick[aria-current]::before,
+  .scroll-progress__tick:hover::before,
+  .scroll-progress__tick:focus-visible::before {
+    transform: scaleX(1.7);
+  }
+  .scroll-progress__tick:focus-visible {
+    outline: 2px solid var(--sp-ink);
+    outline-offset: 0;
+  }
+  /* the section's name, to the left of its tick */
+  .scroll-progress__label {
+    position: absolute;
+    top: 50%;
+    right: calc(50% + var(--sp-tick, 9px) * 0.85 + var(--sp-label, 14px));
+    translate: 0 -50%;
+    padding: 4px 10px 5px;
+    border-radius: 999px;
+    background: var(--sp-ink);
+    color: var(--sp-paper);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateX(4px);
+    transition:
+      opacity 0.2s ease-out,
+      transform 0.2s ease-out;
+    pointer-events: none;
+  }
+  .scroll-progress__tick:hover .scroll-progress__label,
+  .scroll-progress__tick:focus-visible .scroll-progress__label {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* phones / tablets: only the hair-thin line */
+  @media (width < 1024px) {
+    .scroll-progress {
+      right: 4px;
+      width: 2px;
+      pointer-events: none;
+    }
+    .scroll-progress__nav {
+      display: none;
+    }
+    .scroll-progress[data-no-phone] {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .scroll-progress,
+    .scroll-progress__tick::before,
+    .scroll-progress__label {
+      transition: none;
+    }
+  }
+}

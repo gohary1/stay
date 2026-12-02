@@ -13,7 +13,7 @@ import { Reveal } from "@/components/motion/Reveal"
 export function WhyStay() {
   const words = whyStay.statement.split(" ")
   return (
-    <section id="story" aria-label={whyStay.label} className="bg-roast py-24 text-cream sm:py-32" data-anim="why-stay" data-house="band">
+    <section id="story" aria-label={whyStay.label} className="bg-roast py-24 text-cream sm:py-32" data-anim="why-stay" data-house="band" data-tone="dark">
       {/* z-[2]: above the drawing (z-1) */}
       <Container className="relative z-[2] max-w-[1000px] text-center">
         <Reveal>
