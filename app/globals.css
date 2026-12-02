@@ -136,8 +136,8 @@
     place-items: center;
     width: 100%;
     margin-top: 0.5rem;
-    /* room for the "drag to turn me." hint under the cup box (touch screens; mouse: tucked inside the box) */
-    padding-bottom: 3.25rem;
+    /* room for the "drag to turn me." caption under the cup box */
+    padding-bottom: 2.25rem;
   }
   .hero-stage > * {
     grid-area: 1 / 1;
@@ -255,6 +255,30 @@
     }
   }
 
+  /* the idle nudge's ↻ arrow (HeroCup.tsx, cup-nudge.ts): beside the cup, faded in/out by cup-nudge.ts.
+     Size, position and strength come from cup-nudge.ts as CSS variables (dev: ?tune=nudge). */
+  .hero-nudge {
+    position: absolute;
+    z-index: 3;
+    left: calc(50% + var(--nudge-x, -30%));
+    top: calc(50% + var(--nudge-y, 30%));
+    width: var(--nudge-size, 34px);
+    height: var(--nudge-size, 34px);
+    translate: -50% -50%;
+    color: var(--color-roast);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .hero-nudge svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    opacity: var(--nudge-opacity, 0.85);
+  }
+  .hero-cup[data-still-only] .hero-nudge {
+    display: none;
+  }
+
   .hero-sticker {
     position: absolute;
     z-index: 1;
@@ -274,60 +298,22 @@
     text-align: center;
   }
 
-  /* "drag to turn me.": a pill with a hand swaying under a turn arrow (HeroCup.tsx). Decorative.
-     It shows once the live cup can be dragged, and fades away after the first drag. */
   .hero-caption {
     position: absolute;
-    top: calc(100% + 0.5rem);
+    top: calc(100% + 0.25rem);
     left: 50%;
     translate: -50% 0;
     display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 5px 14px 5px 10px;
-    border: 1.5px solid var(--color-roast);
-    border-radius: 999px;
-    background: var(--color-cream);
+    align-items: flex-end;
+    gap: 0.35rem;
     white-space: nowrap;
     pointer-events: none;
     font-size: 14px;
-    font-weight: 600;
-    line-height: 1;
-    color: var(--color-roast);
-    opacity: 1;
-    transition: opacity 0.5s ease-out;
+    font-weight: 500;
+    color: color-mix(in srgb, var(--color-roast) 75%, transparent);
   }
-  .hero-cup__canvas:not([data-live]) ~ .hero-caption,
-  .hero-caption[data-dragged] {
-    opacity: 0;
-  }
-  .hero-drag {
-    position: relative;
-    flex: none;
-    width: 28px;
-    height: 28px;
-  }
-  .hero-drag__arc {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 28px;
-    height: 10.5px;
-  }
-  .hero-drag__hand {
-    position: absolute;
-    bottom: -2px;
-    left: 5px;
-    width: 18px;
-    height: 18px;
-    transform-origin: 50% 90%;
-    animation: hero-drag-hand 1.8s ease-in-out infinite;
-  }
-  .hero-caption[data-dragged] .hero-drag__hand {
-    animation: none;
-  }
-  /* mouse devices: the cup fills the top ~3/4 of its box (room to tip), so tuck the hint
-     into the empty bottom of the box. Touch devices keep it below the box. */
+  /* mouse devices: the cup fills the top ~3/4 of its box (room to tip), so tuck the caption
+     into the empty bottom of the box. Touch devices keep it below. */
   @media (pointer: fine) {
     .hero-caption {
       top: 86%;
@@ -399,12 +385,8 @@
   @media (prefers-reduced-motion: reduce) {
     .hero-line > span,
     .hero-fade,
-    .hero-floater__bob,
-    .hero-drag__hand {
+    .hero-floater__bob {
       animation: none;
-    }
-    .hero-caption {
-      transition: none;
     }
   }
 }
@@ -418,16 +400,6 @@
   from {
     opacity: 0;
     transform: translateY(10px);
-  }
-}
-/* the hint's hand: sways left and right, as if turning the cup */
-@keyframes hero-drag-hand {
-  0%,
-  100% {
-    transform: translateX(-5px) rotate(-12deg);
-  }
-  50% {
-    transform: translateX(5px) rotate(12deg);
   }
 }
 @keyframes hero-bob {

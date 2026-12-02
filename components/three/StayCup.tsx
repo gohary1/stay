@@ -4,8 +4,9 @@
 //   <StayCup />                       (fills its parent: give the parent a height)
 //   <StayCup background={null} />     (transparent background, shows your section colour / text behind)
 // Phones: the cup leans when the phone is tilted, where the browser allows it without asking (Android).
-// iPhone / iPad want a permission pop-up first; we never ask, so there the cup doesn't lean (dragging works).
+// iPhone / iPad would want a permission pop-up first; we never ask (no button, no pop-up), so there it's drag only.
 // Tilt needs the site on https.
+// app.nudge({ angle, duration, ease }) gives the cup a small "you can drag me" push (see stay-cup-scene.js).
 // Needs:  npm install three
 
 import { useEffect, useRef } from 'react';
@@ -22,11 +23,15 @@ type Props = {
   tilt?: boolean;                  // phones: cup leans with the phone (default true)
   tiltStrength?: number;           // 1 = leans as much as the phone (default 0.7)
   onReady?: (app: App) => void;    // called once the cup has loaded (use it for an entrance animation); app.stats() = pixel ratio + fps
+  onDrag?: () => void;             // the visitor really dragged the cup (once per drag, not on a tap)
   className?: string;
   style?: React.CSSProperties;
 };
 
-export type App = ReturnType<typeof createStayCup> & { enableTilt: () => Promise<boolean> };
+export type App = ReturnType<typeof createStayCup> & {
+  nudge: (o?: { angle?: number; duration?: number; ease?: (t: number) => number }) => Promise<boolean>;
+  cancelNudge: () => void;
+};
 
 export default function StayCup({
   src = '/models/stay_cup_animated.glb',
@@ -39,21 +44,24 @@ export default function StayCup({
   tilt = true,
   tiltStrength = 0.7,
   onReady,
+  onDrag,
   className,
   style,
 }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const app = useRef<App | null>(null);
   const ready = useRef(onReady);
+  const drag = useRef(onDrag);
 
   // keep the latest onReady without restarting the scene (updated after render, not during it)
-  useEffect(() => { ready.current = onReady; }, [onReady]);
+  useEffect(() => { ready.current = onReady; drag.current = onDrag; }, [onReady, onDrag]);
 
   useEffect(() => {
     if (!box.current) return;
     app.current = createStayCup(box.current, src, {
       background, autoReturn, coffeeBrightness, exposure, iceReaction, tilt, tiltStrength, lighting,
       onReady: () => { if (app.current) ready.current?.(app.current); },
+      onDrag: () => drag.current?.(),
     }) as App;
     return () => { app.current?.dispose(); app.current = null; };
   }, [src, lighting, background, autoReturn, coffeeBrightness, exposure, iceReaction, tilt, tiltStrength]);

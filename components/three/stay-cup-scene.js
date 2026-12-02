@@ -239,6 +239,7 @@ export function createStayCup(container, url, opts = {}) {
     adaptiveResolution: true,               // step the pixel ratio down when frames get slow, back up when smooth again
     minFps: 50,                             // under this for 2 s (while moving) = step down
     lighting: null,                         // baked lighting file (npm run bake:lighting); null = build it here (slower start)
+    // onReady(): the cup is on screen.  onDrag(): the visitor really dragged it (once per drag, not on a tap)
     ...opts,
   };
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: o.background == null });
@@ -277,7 +278,7 @@ export function createStayCup(container, url, opts = {}) {
   const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), LEVEL);
   const state = {
     ready: false, mixer: null, coffee: null, cap: null, topper: null, topperY0: 0, topIce: [],
-    q: new THREE.Quaternion(), qShown: new THREE.Quaternion(), qTilt: new THREE.Quaternion(), qMouse: new THREE.Quaternion(), tiltOn: false,
+    q: new THREE.Quaternion(), qShown: new THREE.Quaternion(), qTilt: new THREE.Quaternion(), qMouse: new THREE.Quaternion(), qNudge: new THREE.Quaternion(), tiltOn: false,
     flingV: new THREE.Vector2(), mouse: new THREE.Vector2(), mouseCur: new THREE.Vector2(), qVel: new THREE.Vector3(), lastQ: new THREE.Quaternion(), omega: new THREE.Vector3(),
     slosh: new THREE.Vector2(), sloshV: new THREE.Vector2(), lastInput: -1e9, hovering: false, spin: 0, time: 0, wallIce: [], omegaL: new THREE.Vector3(), prevOmegaL: new THREE.Vector3(),
     calm: 0, idle: false,                   // idle = nothing has moved for a moment (see the end of step)
@@ -480,15 +481,18 @@ export function createStayCup(container, url, opts = {}) {
     state.q.normalize(); state.lastInput = state.time;
   }
   // fling: remember the drag speed (px per second), and keep turning with it after the pointer is released
-  const dragV = new THREE.Vector2(); let lastMoveT = 0;
+  const dragV = new THREE.Vector2(); let lastMoveT = 0, dragDist = 0;
   const onDown = (e) => {
-    wake(); dragging = true; px = e.clientX; py = e.clientY; dragV.set(0, 0); state.flingV.set(0, 0); lastMoveT = performance.now();
+    cancelNudge();                          // a press always wins over a nudge in progress
+    wake(); dragging = true; px = e.clientX; py = e.clientY; dragV.set(0, 0); state.flingV.set(0, 0); lastMoveT = performance.now(); dragDist = 0;
     el.setPointerCapture(e.pointerId); el.style.cursor = 'grabbing';
   };
   const onMove = (e) => {
     if (!dragging) return;
     const dx = e.clientX - px, dy = e.clientY - py, now = performance.now(), dts = Math.max(1, now - lastMoveT) / 1000;
     turn(dx, dy); px = e.clientX; py = e.clientY;
+    // a real drag (moved more than 6 px, not just a tap): tell the page once per drag (o.onDrag)
+    if (dragDist <= 6 && (dragDist += Math.abs(dx) + Math.abs(dy)) > 6 && o.onDrag) o.onDrag();
     dragV.lerp(new THREE.Vector2(dx / dts, dy / dts), 0.5); lastMoveT = now;   // smoothed, so one jittery event doesn't decide the flick
   };
   const onUp = (e) => {
@@ -533,18 +537,8 @@ export function createStayCup(container, url, opts = {}) {
     if (state.tiltOn || reduceMotion || typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return state.tiltOn;
     window.addEventListener('deviceorientation', onOrient); state.tiltOn = true; return true;
   }
-  // iPhone / iPad only allow tilt after the visitor says yes to a pop-up, asked from inside a tap. The site never
-  // asks (no button, no pop-up). This stays only for a page that wants to ask from its own tap handler.
-  async function enableTilt() {
-    if (reduceMotion || typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return false;
-    const D = window.DeviceOrientationEvent;
-    if (typeof D.requestPermission === 'function') {
-      try { if ((await D.requestPermission()) !== 'granted') return false; } catch (_) { return false; }
-    }
-    return startTilt();
-  }
-  // switch tilt on by itself where no permission is needed (Android / Chrome). Where the browser wants to ask
-  // the visitor first (iPhone / iPad), do nothing: the cup doesn't lean with the phone there, dragging still works.
+  // switch tilt on by itself where no permission is needed (Android / Chrome). Where the browser would ask the
+  // visitor first (iPhone / iPad), do nothing: no button, no pop-up; the cup is turned by dragging only there.
   if (o.tilt && typeof window !== 'undefined' && 'DeviceOrientationEvent' in window
       && typeof window.DeviceOrientationEvent.requestPermission !== 'function') startTilt();
   const tiltAxisF = new THREE.Vector3(), tiltAxisR = new THREE.Vector3(), tq = new THREE.Quaternion();
@@ -574,6 +568,46 @@ export function createStayCup(container, url, opts = {}) {
     lq.setFromAxisAngle(leanAxisR, D(my * o.mouseLeanDeg * 0.7)); state.qMouse.premultiply(lq); // mouse below -> top leans towards you
   }
 
+  // ---- nudge: a hint that the cup can be dragged ----
+  // nudge() turns the cup a little to the left (the way a drag to the left tips it) and eases it back, as if an
+  // invisible hand gave it a push. It is its own layer on top of the drag, like phone tilt and mouse lean, and
+  // eases through the same kind of smoothing, so it never jumps and the coffee and ice react to it as usual.
+  // It never fights the visitor: a press on the cup ends it at once (cancelNudge: the lean it has at that moment
+  // is handed to the drag, so nothing snaps, and the usual ease-back-upright takes over). Phone tilt simply adds on top.
+  const nudgeAxis = new THREE.Vector3(), smoothstep = (t) => t * t * (3 - 2 * t);
+  let nudging = null, nudgeAmt = 0;         // the nudge being played; how far the cup is turned by it now (radians)
+  function endNudge(finished) { if (nudging) { const n = nudging; nudging = null; n.done(finished); } }
+  /** angle: degrees to the left (negative: right). duration: seconds out and back. ease: 0..1 -> 0..1.
+   *  Resolves true when it played to the end, false when it was cut short (or couldn't play). */
+  function nudge({ angle = 10, duration = 1.4, ease = smoothstep } = {}) {
+    endNudge(false);
+    if (reduceMotion || !state.ready || dragging) return Promise.resolve(false);
+    return new Promise((done) => {
+      nudging = { t: 0, duration: Math.max(0.2, duration), angle: THREE.MathUtils.degToRad(angle), ease, done };
+      wake(duration * 1000 + 1500);         // full frame rate for the whole nudge and its settling
+    });
+  }
+  function cancelNudge() {
+    if (nudgeAmt !== 0) {
+      state.q.premultiply(state.qNudge).normalize(); state.qNudge.identity(); nudgeAmt = 0;
+      state.lastInput = state.time;         // counts as input: ease-back-upright waits as after a drag
+    }
+    endNudge(false);
+  }
+  function updateNudge(dt) {
+    let target = 0;
+    if (nudging) {
+      // out over the first 40%, back over the rest (a push, then a slower settle)
+      nudging.t += dt; const u = Math.min(1, nudging.t / nudging.duration), e = nudging.ease;
+      target = nudging.angle * (u < 0.4 ? e(u / 0.4) : 1 - e((u - 0.4) / 0.6));
+      if (u >= 1) endNudge(true);
+    }
+    nudgeAmt += (target - nudgeAmt) * (1 - Math.exp(-dt * 9));
+    if (!nudging && Math.abs(nudgeAmt) < 1e-5) nudgeAmt = 0;
+    nudgeAxis.setFromMatrixColumn(camera.matrixWorld, 2);
+    state.qNudge.setFromAxisAngle(nudgeAxis, nudgeAmt);
+  }
+
   const ro = new ResizeObserver(() => {
     const w = container.clientWidth || 1, h = container.clientHeight || 1;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -600,7 +634,9 @@ export function createStayCup(container, url, opts = {}) {
     }
     updateTilt(dt);
     updateMouseLean(dt);
-    state.qShown.copy(state.qTilt).multiply(state.qMouse).multiply(state.q);   // phone tilt + mouse lean on top of the drag
+    updateNudge(dt);
+    // phone tilt + mouse lean + nudge on top of the drag
+    state.qShown.copy(state.qTilt).multiply(state.qMouse).multiply(state.qNudge).multiply(state.q);
     pivot.quaternion.copy(state.qShown);
     // angular velocity of the cup -> pushes the coffee around (slosh)
     dq.copy(state.lastQ).invert().premultiply(state.qShown);
@@ -769,12 +805,12 @@ export function createStayCup(container, url, opts = {}) {
     scene, camera, renderer, step, state, turn, render, iceCheck: () => { let worst = -1; const v = new THREE.Vector3(); for (const ice of [...state.topIce, ...state.wallIce]) { const p = ice.node.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyQuaternion(ice.node.quaternion).add(ice.node.position); worst = Math.max(worst, Math.hypot(v.x, v.z) - wallR(v.y), v.y - LID_IN); } } return worst; },
     debug: () => ({ c: clip.constant, n: clip.normal.toArray(), table0: table[0], table90: table[90], table180: table[180] }),
     setRotation(q) { state.q.copy(q); state.lastQ.copy(state.qTilt).multiply(q); state.lastInput = state.time; },
-    enableTilt,
+    nudge, cancelNudge,                     // the "you can drag me" hint (see above)
     boost: (ms) => wake(ms),                // full frame rate for the next ms (e.g. while the page animates the cup's box)
     // what it draws at right now: pixel ratio (after any adaptive step) and frames per second (for a debug label)
     stats: ratio.stats,
     dispose() {
-      disposed = true;
+      disposed = true; endNudge(false);
       renderer.setAnimationLoop(null); ro.disconnect(); if (io) io.disconnect(); window.removeEventListener('deviceorientation', onOrient);
       el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerup', onUp); el.removeEventListener('pointercancel', onUp);

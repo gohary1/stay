@@ -1,10 +1,11 @@
 "use client"
 
 import dynamic from "next/dynamic"
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
 import { hero } from "@/content/home"
 import { heroCupLook, heroTuningDefaults, type CupLook } from "./hero-tuning"
 import { cupEntranceAt, cupEntranceDefaults, playCupEntrance, type CupEntranceTuning } from "./cup-entrance"
+import { cupNudgeCssVars, cupNudgeDefaults, rememberCupDragged, startCupNudge, type CupNudge, type NudgeController } from "./cup-nudge"
 import { wants3D } from "@/components/three/device-gate"
 import { cupStillSets, cupStillSrcSet, cupStillUrl } from "./cup-stills"
 import type { App } from "@/components/three/StayCup"
@@ -20,6 +21,7 @@ const debugOn = () => new URLSearchParams(window.location.search).get("debug") =
 // DEV ONLY: the hero's groups for the shared tuning panel (/?tune, see components/dev/DevTune.tsx).
 // In a production build this is `null` and the import is dropped, so none of it ships.
 const loadHeroTune = process.env.NODE_ENV === "development" ? () => import("./dev/hero-tune") : null
+const loadNudgeTune = process.env.NODE_ENV === "development" ? () => import("./dev/cup-nudge-tune") : null
 const noSubscribe = () => () => {}
 // the cup's look for this screen width, picked once when the page loads ("" on the server)
 const cupLookAtLoad = () => JSON.stringify(heroCupLook(heroTuningDefaults, window.innerWidth))
@@ -54,8 +56,9 @@ const phoneStills = stillSets.find((s) => s.media === null)!
  * Only transform + opacity of the box move, never the 3D scene. Reduced motion: a plain fade in place.
  * Phone tilt never asks for permission (stay-cup-scene.js): no "tap to tilt" button, no pop-up.
  *
- * The "drag to turn me." hint (a little pill with a hand swaying under a turn arrow) shows once the live cup
- * can be dragged, and fades away after the visitor has dragged it once. Decorative: aria-hidden, no clicks.
+ * Idle nudge (components/home/cup-nudge.ts, dev: ?tune=nudge): once the live cup is up and nobody has touched it
+ * for a moment, it turns a little and eases back while a ↻ arrow fades in beside it, a few times at most.
+ * A real drag stops it for the rest of the visit.
  */
 export function HeroCup() {
   const { model, sticker } = hero
@@ -72,14 +75,17 @@ export function HeroCup() {
   const [stillReady, setStillReady] = useState(false)
   const [live, setLive] = useState(false)
   const [shown, setShown] = useState(false)
-  // the visitor has turned the cup once: the "drag to turn me." hint has done its job and fades away
-  const [dragged, setDragged] = useState(false)
   const canvas = useRef<HTMLDivElement>(null)
   const stillImg = useRef<HTMLImageElement>(null)
   const flown = useRef(false)
   // the entrance's numbers per screen size + playback speed (the dev panel can change both, then replay)
   const entrance = useRef<CupEntranceTuning>(cupEntranceDefaults)
   const rate = useRef(1)
+  // the idle nudge: its numbers (the dev panel can change them), the ↻ arrow, and what runs it
+  const nudgeTuning = useRef<CupNudge>(cupNudgeDefaults)
+  const nudgeArrow = useRef<HTMLSpanElement>(null)
+  const nudger = useRef<NudgeController | null>(null)
+  const cupBox = useRef<HTMLDivElement>(null)
 
   /** (re)plays the entrance from the start on the drawing area box */
   const play = useCallback(() => {
@@ -122,6 +128,41 @@ export function HeroCup() {
       off?.()
     }
   }, [play])
+
+  // the idle nudge: starts once the live cup is on screen (never on the still)
+  useEffect(() => {
+    const app = liveApp.current
+    const box = cupBox.current
+    const arrow = nudgeArrow.current
+    if (!live || !app || !box || !arrow) return
+    const ctl = startCupNudge(app, box, arrow, () => nudgeTuning.current)
+    nudger.current = ctl
+    return () => {
+      ctl.stop()
+      nudger.current = null
+    }
+  }, [live])
+
+  // dev + ?tune=nudge: the nudge's group in the tuning panel
+  useEffect(() => {
+    if (!loadNudgeTune || !new URLSearchParams(window.location.search).has("tune")) return
+    let off: (() => void) | undefined
+    let gone = false
+    loadNudgeTune().then((m) => {
+      if (gone) return
+      off = m.registerNudgeTuning({
+        set: (t) => {
+          nudgeTuning.current = t
+          for (const [k, v] of Object.entries(cupNudgeCssVars(t))) cupBox.current?.style.setProperty(k, v)
+        },
+        replay: () => nudger.current?.replay(),
+      })
+    })
+    return () => {
+      gone = true
+      off?.()
+    }
+  }, [])
 
   // the still is decoded (the preloader also waits for it): the entrance can play with it
   useEffect(() => {
@@ -219,35 +260,6 @@ export function HeroCup() {
   }, [mode])
   const load3D = later
 
-  // a press on the cup that then moves more than 14px counts as a drag (a tap or a scroll that the browser
-  // takes over doesn't). Listens on the box around the 3D canvas: the scene's own pointer events bubble up to it.
-  useEffect(() => {
-    const el = canvas.current
-    if (!live || dragged || !el) return
-    let x0 = NaN
-    let y0 = NaN
-    const down = (e: PointerEvent) => {
-      x0 = e.clientX
-      y0 = e.clientY
-    }
-    const move = (e: PointerEvent) => {
-      if (!Number.isNaN(x0) && Math.hypot(e.clientX - x0, e.clientY - y0) > 14) setDragged(true)
-    }
-    const up = () => {
-      x0 = NaN
-    }
-    el.addEventListener("pointerdown", down, { passive: true })
-    el.addEventListener("pointermove", move, { passive: true })
-    window.addEventListener("pointerup", up, { passive: true })
-    window.addEventListener("pointercancel", up, { passive: true })
-    return () => {
-      el.removeEventListener("pointerdown", down)
-      el.removeEventListener("pointermove", move)
-      window.removeEventListener("pointerup", up)
-      window.removeEventListener("pointercancel", up)
-    }
-  }, [live, dragged])
-
   useEffect(() => {
     if (!stillReady || flown.current) return
     const root = document.documentElement
@@ -278,7 +290,13 @@ export function HeroCup() {
   }, [stillReady, play])
 
   return (
-    <div className="hero-cup" data-anim="hero-cup" data-still-only={mode === "still" || undefined}>
+    <div
+      ref={cupBox}
+      className="hero-cup"
+      data-anim="hero-cup"
+      data-still-only={mode === "still" || undefined}
+      style={cupNudgeCssVars(cupNudgeDefaults) as CSSProperties}
+    >
       <span className="sr-only">{model.alt}</span>
 
       <div ref={canvas} className="hero-cup__canvas" data-shown={shown || undefined} data-live={live || undefined}>
@@ -319,10 +337,23 @@ export function HeroCup() {
               // fade in once the first frame is on screen (two frames later)
               requestAnimationFrame(() => requestAnimationFrame(() => setLive(true)))
             }}
+            onDrag={() => {
+              // a real drag: the hint has done its job, for the rest of the visit
+              rememberCupDragged()
+              nudger.current?.dragged()
+            }}
           />
           </div>
         )}
       </div>
+
+      {/* the idle nudge's ↻ arrow (shown by cup-nudge.ts only while the live cup nudges) */}
+      <span ref={nudgeArrow} aria-hidden="true" className="hero-nudge">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+          <path d="M21 3v5h-5" />
+        </svg>
+      </span>
 
       {debug && <CupDebug app={liveApp} mode={mode} />}
 
@@ -330,24 +361,11 @@ export function HeroCup() {
         {sticker}
       </p>
 
-      {/* the drag hint (styles: .hero-caption / .hero-drag in app/globals.css) */}
-      <p aria-hidden="true" className="hero-caption" data-dragged={dragged || undefined}>
-        <span className="hero-drag">
-          {/* a turn arrow, pointing both ways */}
-          <svg viewBox="0 0 32 12" className="hero-drag__arc" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4 10Q16 0 28 10" />
-            <path d="M8 9.7 4 10l1.06-3.86" />
-            <path d="M24 9.7 28 10l-1.06-3.86" />
-          </svg>
-          {/* a pointing hand that sways left and right under it, like it's turning the cup */}
-          <svg viewBox="0 0 24 24" className="hero-drag__hand" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-            <path d="M22 14a8 8 0 0 1-8 8" />
-            <path d="M18 11v-1a2 2 0 0 0-4 0" />
-            <path d="M14 10V9a2 2 0 0 0-4 0v1" />
-            <path d="M10 9.5V4a2 2 0 0 0-4 0v10" />
-            <path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
-          </svg>
-        </span>
+      <p aria-hidden="true" className="hero-caption">
+        <svg viewBox="0 0 28 22" className="h-[18px] w-[22px]" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M25 19c-6 .8-13-1.6-16.5-7.8C7 8.6 6.6 6 6.8 3" />
+          <path d="M3 6.4 6.8 2.6l3.7 4" />
+        </svg>
         {model.hint}
       </p>
     </div>
