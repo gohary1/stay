@@ -136,8 +136,8 @@
     place-items: center;
     width: 100%;
     margin-top: 0.5rem;
-    /* room for the "drag to turn me." caption under the cup box */
-    padding-bottom: 2.25rem;
+    /* room for the "drag to turn me." hint under the cup box (touch screens; mouse: tucked inside the box) */
+    padding-bottom: 3.25rem;
   }
   .hero-stage > * {
     grid-area: 1 / 1;
@@ -150,6 +150,8 @@
        the second value in each var() is the original size, used where a value is null */
     font-size: var(--hero-title-size, clamp(3.25rem, 9vw, 9.5rem));
     line-height: var(--hero-title-lh, 0.88);
+    /* headline up/down from hero-tuning.ts; moves only where it's drawn, so nothing else shifts */
+    translate: 0 var(--hero-title-y, 0px);
     letter-spacing: -0.02em;
     font-weight: 900;
     font-variation-settings: "wdth" 112;
@@ -272,22 +274,60 @@
     text-align: center;
   }
 
+  /* "drag to turn me.": a pill with a hand swaying under a turn arrow (HeroCup.tsx). Decorative.
+     It shows once the live cup can be dragged, and fades away after the first drag. */
   .hero-caption {
     position: absolute;
-    top: calc(100% + 0.25rem);
+    top: calc(100% + 0.5rem);
     left: 50%;
     translate: -50% 0;
     display: flex;
-    align-items: flex-end;
-    gap: 0.35rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 5px 14px 5px 10px;
+    border: 1.5px solid var(--color-roast);
+    border-radius: 999px;
+    background: var(--color-cream);
     white-space: nowrap;
     pointer-events: none;
     font-size: 14px;
-    font-weight: 500;
-    color: color-mix(in srgb, var(--color-roast) 75%, transparent);
+    font-weight: 600;
+    line-height: 1;
+    color: var(--color-roast);
+    opacity: 1;
+    transition: opacity 0.5s ease-out;
   }
-  /* mouse devices: the cup fills the top ~3/4 of its box (room to tip), so tuck the caption
-     into the empty bottom of the box. Touch devices keep it below, clear of the iPhone tilt button. */
+  .hero-cup__canvas:not([data-live]) ~ .hero-caption,
+  .hero-caption[data-dragged] {
+    opacity: 0;
+  }
+  .hero-drag {
+    position: relative;
+    flex: none;
+    width: 28px;
+    height: 28px;
+  }
+  .hero-drag__arc {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 28px;
+    height: 10.5px;
+  }
+  .hero-drag__hand {
+    position: absolute;
+    bottom: -2px;
+    left: 5px;
+    width: 18px;
+    height: 18px;
+    transform-origin: 50% 90%;
+    animation: hero-drag-hand 1.8s ease-in-out infinite;
+  }
+  .hero-caption[data-dragged] .hero-drag__hand {
+    animation: none;
+  }
+  /* mouse devices: the cup fills the top ~3/4 of its box (room to tip), so tuck the hint
+     into the empty bottom of the box. Touch devices keep it below the box. */
   @media (pointer: fine) {
     .hero-caption {
       top: 86%;
@@ -359,8 +399,12 @@
   @media (prefers-reduced-motion: reduce) {
     .hero-line > span,
     .hero-fade,
-    .hero-floater__bob {
+    .hero-floater__bob,
+    .hero-drag__hand {
       animation: none;
+    }
+    .hero-caption {
+      transition: none;
     }
   }
 }
@@ -374,6 +418,16 @@
   from {
     opacity: 0;
     transform: translateY(10px);
+  }
+}
+/* the hint's hand: sways left and right, as if turning the cup */
+@keyframes hero-drag-hand {
+  0%,
+  100% {
+    transform: translateX(-5px) rotate(-12deg);
+  }
+  50% {
+    transform: translateX(5px) rotate(12deg);
   }
 }
 @keyframes hero-bob {
@@ -1055,6 +1109,53 @@
       var(--color-roast)
     );
   }
+  /* the guide under the photos: a bar that fills as the row moves + "keep scrolling ↓" (TheSpace.tsx) */
+  .space-guide {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--color-roast);
+    pointer-events: none;
+    transition: opacity 0.4s ease-out;
+  }
+  .space-guide[data-done] {
+    opacity: 0;
+  }
+  .space-guide__track {
+    position: relative;
+    width: clamp(72px, 16vw, 180px);
+    height: 3px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--color-roast) 15%, transparent);
+  }
+  .space-guide__fill {
+    position: absolute;
+    inset: 0;
+    background: var(--color-roast);
+    transform: scaleX(0);
+    transform-origin: left center;
+  }
+  .space-guide__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .space-guide__label--swipe {
+    display: none;
+  }
+  .space-guide__arrow {
+    width: 15px;
+    height: 15px;
+    flex: none;
+  }
+  .space-guide__label--scroll .space-guide__arrow {
+    animation: space-guide-bob 1.4s ease-in-out infinite;
+  }
   .space-photo__cap {
     position: absolute;
     left: 14px;
@@ -1096,6 +1197,28 @@
     .space-photo {
       scroll-snap-align: start;
     }
+    /* no pinning: the row is swiped sideways, so the guide says that instead (no bar, no bobbing) */
+    .space-guide {
+      transition: none;
+    }
+    .space-guide__track,
+    .space-guide__label--scroll {
+      display: none;
+    }
+    .space-guide__label--swipe {
+      display: inline-flex;
+    }
+  }
+}
+
+/* the guide's arrow: a small nudge down, then back */
+@keyframes space-guide-bob {
+  0%,
+  100% {
+    transform: translateY(-2px);
+  }
+  50% {
+    transform: translateY(3px);
   }
 }
 

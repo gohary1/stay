@@ -533,25 +533,20 @@ export function createStayCup(container, url, opts = {}) {
     if (state.tiltOn || reduceMotion || typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return state.tiltOn;
     window.addEventListener('deviceorientation', onOrient); state.tiltOn = true; return true;
   }
-  // iPhone asks the visitor first, and only allows asking from inside a tap. Call this from a tap handler.
+  // iPhone / iPad only allow tilt after the visitor says yes to a pop-up, asked from inside a tap. The site never
+  // asks (no button, no pop-up). This stays only for a page that wants to ask from its own tap handler.
   async function enableTilt() {
     if (reduceMotion || typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return false;
     const D = window.DeviceOrientationEvent;
     if (typeof D.requestPermission === 'function') {
       try { if ((await D.requestPermission()) !== 'granted') return false; } catch (_) { return false; }
     }
-    needsTap = false; return startTilt();
+    return startTilt();
   }
-  // try to switch tilt on by itself. Android / Chrome: works straight away. iPhone: refuses without a tap,
-  // so we remember that and the page shows a small button that calls enableTilt().
-  let needsTap = false;
-  (async () => {
-    if (!o.tilt || reduceMotion || typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return;
-    const D = window.DeviceOrientationEvent;
-    if (typeof D.requestPermission !== 'function') { startTilt(); return; }
-    try { if ((await D.requestPermission()) === 'granted') { startTilt(); return; } } catch (_) {}
-    needsTap = true; if (o.onTiltNeedsTap) o.onTiltNeedsTap();
-  })();
+  // switch tilt on by itself where no permission is needed (Android / Chrome). Where the browser wants to ask
+  // the visitor first (iPhone / iPad), do nothing: the cup doesn't lean with the phone there, dragging still works.
+  if (o.tilt && typeof window !== 'undefined' && 'DeviceOrientationEvent' in window
+      && typeof window.DeviceOrientationEvent.requestPermission !== 'function') startTilt();
   const tiltAxisF = new THREE.Vector3(), tiltAxisR = new THREE.Vector3(), tq = new THREE.Quaternion();
   function updateTilt(dt) {
     if (!state.tiltOn || !tilt.base) { state.qTilt.slerp(new THREE.Quaternion(), 1 - Math.exp(-dt * 4)); return; }
@@ -774,7 +769,7 @@ export function createStayCup(container, url, opts = {}) {
     scene, camera, renderer, step, state, turn, render, iceCheck: () => { let worst = -1; const v = new THREE.Vector3(); for (const ice of [...state.topIce, ...state.wallIce]) { const p = ice.node.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyQuaternion(ice.node.quaternion).add(ice.node.position); worst = Math.max(worst, Math.hypot(v.x, v.z) - wallR(v.y), v.y - LID_IN); } } return worst; },
     debug: () => ({ c: clip.constant, n: clip.normal.toArray(), table0: table[0], table90: table[90], table180: table[180] }),
     setRotation(q) { state.q.copy(q); state.lastQ.copy(state.qTilt).multiply(q); state.lastInput = state.time; },
-    enableTilt, tiltNeedsTap: () => needsTap && !state.tiltOn,
+    enableTilt,
     boost: (ms) => wake(ms),                // full frame rate for the next ms (e.g. while the page animates the cup's box)
     // what it draws at right now: pixel ratio (after any adaptive step) and frames per second (for a debug label)
     stats: ratio.stats,

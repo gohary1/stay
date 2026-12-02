@@ -83,6 +83,7 @@ function layoutRows(band: Band): Row[] {
     band === "phone"
       ? { key: "headlineSize", label: "headline size", min: 8, max: 25, step: 0.1, unit: "vw" }
       : { key: "headlineSize", label: "headline size", min: 6, max: 16, step: 0.1, unit: "vw" },
+    { key: "headlineOffsetY", label: "headline up/down", min: -200, max: 200, step: 1, unit: "px" },
     { key: "headlineLineHeight", label: "line spacing", min: 0.8, max: 1.1, step: 0.01 },
     { key: "floaterBlur", label: "floaters blur", min: 0, max: 30, step: 0.5, unit: "px" },
     { key: "floaterOpacity", label: "floaters opacity", min: 0, max: 1, step: 0.01 },

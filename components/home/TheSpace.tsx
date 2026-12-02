@@ -17,6 +17,8 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
  * the v60 film), and scrolling down slides the row of photos sideways. The row's position comes from
  * where the section sits on screen, so it follows Lenis without hooking into it. Transform only.
  * Reduced motion: no pinning, just a normal sideways row to swipe or scroll (keyboard: arrow keys).
+ * Under the row, a small guide says "keep scrolling" with a bar that fills as the row moves
+ * (reduced motion: "swipe sideways" instead, no bar).
  * Words + photos: `space` in content/home.ts. Sizes + scroll length + easing: the-space.ts (dev: ?tune=space).
  * Styles: the "the space" block in app/globals.css.
  */
@@ -26,6 +28,8 @@ export function TheSpace() {
   const stageRef = useRef<HTMLDivElement>(null)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const rowRef = useRef<HTMLUListElement>(null)
+  const guideRef = useRef<HTMLDivElement>(null)
+  const fillRef = useRef<HTMLSpanElement>(null)
   const tuning = useRef<SpaceTuning>(spaceDefaults)
   const ease = useRef(spaceEase(spaceDefaults.easing))
 
@@ -38,10 +42,18 @@ export function TheSpace() {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)")
 
     let x = NaN
+    let shownP = NaN
     const update = () => {
       if (motion.matches) return
       const len = pin.offsetHeight - stage.offsetHeight
       const p = len > 0 ? clamp01(-pin.getBoundingClientRect().top / len) : 0
+      // the guide: its bar fills as you go, and it fades out once the last photo is in
+      const gp = Math.round(p * 1000) / 1000
+      if (gp !== shownP) {
+        shownP = gp
+        if (fillRef.current) fillRef.current.style.transform = `scaleX(${gp})`
+        guideRef.current?.toggleAttribute("data-done", gp > 0.97)
+      }
       // slide until the last photo sits at the same distance from the right edge as the first from the left
       const max = Math.max(0, row.offsetWidth - scroller.clientWidth)
       const next = Math.round(-ease.current(p) * max * 10) / 10
@@ -60,7 +72,9 @@ export function TheSpace() {
         scroller.setAttribute("tabindex", "0")
         row.style.transform = ""
         x = NaN
+        guideRef.current?.removeAttribute("data-done")
       } else scroller.removeAttribute("tabindex")
+      shownP = NaN
       update()
     }
     setMode()
@@ -156,6 +170,30 @@ export function TheSpace() {
               ))}
             </ul>
           </div>
+
+          {/* the guide: tells you to keep scrolling (the row moves as you scroll down), with a bar that
+              fills as you go. Decorative: the photos are all reachable without it. */}
+          <Container>
+            <div ref={guideRef} className="space-guide" aria-hidden="true">
+              <span className="space-guide__track">
+                <span ref={fillRef} className="space-guide__fill" />
+              </span>
+              <span className="space-guide__label space-guide__label--scroll">
+                {space.scrollHint}
+                <svg viewBox="0 0 16 16" className="space-guide__arrow" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M8 2.5v10.5" />
+                  <path d="m3.5 8.5 4.5 4.5 4.5-4.5" />
+                </svg>
+              </span>
+              <span className="space-guide__label space-guide__label--swipe">
+                {space.swipeHint}
+                <svg viewBox="0 0 16 16" className="space-guide__arrow" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M2.5 8h10.5" />
+                  <path d="m8.5 3.5 4.5 4.5-4.5 4.5" />
+                </svg>
+              </span>
+            </div>
+          </Container>
         </div>
       </div>
     </section>

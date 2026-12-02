@@ -23,6 +23,8 @@ export type HeroLook = {
   cupOffsetY: number
   /** headline size in vw */
   headlineSize: number | null
+  /** move the headline up (−) or down (+), in px (only where it's drawn: the layout doesn't move) */
+  headlineOffsetY: number
   /** headline line spacing (line-height) */
   headlineLineHeight: number
   /** blur of the blurriest floating bit, in px; the others scale with it */
@@ -49,6 +51,7 @@ export const heroTuningDefaults: HeroTuning = {
     cupWidth: null,
     cupOffsetY: 0,
     headlineSize: null,
+    headlineOffsetY: 0,
     headlineLineHeight: 0.88,
     floaterBlur: 14,
     floaterOpacity: 1,
@@ -62,6 +65,7 @@ export const heroTuningDefaults: HeroTuning = {
     cupWidth: null,
     cupOffsetY: 0,
     headlineSize: null,
+    headlineOffsetY: 0,
     headlineLineHeight: 0.88,
     floaterBlur: 14,
     floaterOpacity: 1,
@@ -76,6 +80,7 @@ export const heroTuningDefaults: HeroTuning = {
     cupWidth: 302,
     cupOffsetY: 27,
     headlineSize: 9.3,
+    headlineOffsetY: 0,
     headlineLineHeight: 1.03,
     floaterBlur: 20,
     floaterOpacity: 1,
@@ -90,6 +95,7 @@ export const heroTuningDefaults: HeroTuning = {
     cupWidth: 523,
     cupOffsetY: 26,
     headlineSize: 8.8,
+    headlineOffsetY: 0,
     headlineLineHeight: 1,
     floaterBlur: 20,
     floaterOpacity: 1,
@@ -126,6 +132,7 @@ const flat = (l: HeroLook): Vars => ({
   "cup-w": l.cupWidth == null ? null : `${l.cupWidth}vw`,
   "cup-y": `${l.cupOffsetY}px`,
   "title-size": l.headlineSize == null ? null : `${l.headlineSize}vw`,
+  "title-y": `${l.headlineOffsetY}px`,
   "title-lh": l.headlineLineHeight,
   "floater-blur": `${l.floaterBlur}px`,
   "floater-opacity": l.floaterOpacity,
@@ -169,6 +176,7 @@ export function heroTuningCss(t: HeroTuning): string {
       "cup-w": L.cupWidth == null || B.cupWidth == null ? null : lin(L.cupWidth, B.cupWidth),
       "cup-y": lin(L.cupOffsetY, B.cupOffsetY),
       "title-size": sizes ? lin(hl, hb) : null,
+      "title-y": lin(L.headlineOffsetY, B.headlineOffsetY),
       // line spacing as px (unitless numbers can't blend with screen width in CSS)
       "title-lh": sizes ? lin(L.headlineLineHeight * hl, B.headlineLineHeight * hb) : L.headlineLineHeight,
       "floater-blur": lin(L.floaterBlur, B.floaterBlur),

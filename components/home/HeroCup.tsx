@@ -52,8 +52,10 @@ const phoneStills = stillSets.find((s) => s.media === null)!
  * grows, then glides up into its place in the box while shrinking back to its normal size.
  * All its numbers live in components/home/cup-entrance.ts (playCupEntrance).
  * Only transform + opacity of the box move, never the 3D scene. Reduced motion: a plain fade in place.
- * The iPhone "tap to tilt" button is hidden on mouse devices: newer desktop Chrome also reports
- * DeviceOrientationEvent.requestPermission, so the scene asks for it there too, where there's nothing to tilt.
+ * Phone tilt never asks for permission (stay-cup-scene.js): no "tap to tilt" button, no pop-up.
+ *
+ * The "drag to turn me." hint (a little pill with a hand swaying under a turn arrow) shows once the live cup
+ * can be dragged, and fades away after the visitor has dragged it once. Decorative: aria-hidden, no clicks.
  */
 export function HeroCup() {
   const { model, sticker } = hero
@@ -70,6 +72,8 @@ export function HeroCup() {
   const [stillReady, setStillReady] = useState(false)
   const [live, setLive] = useState(false)
   const [shown, setShown] = useState(false)
+  // the visitor has turned the cup once: the "drag to turn me." hint has done its job and fades away
+  const [dragged, setDragged] = useState(false)
   const canvas = useRef<HTMLDivElement>(null)
   const stillImg = useRef<HTMLImageElement>(null)
   const flown = useRef(false)
@@ -215,6 +219,35 @@ export function HeroCup() {
   }, [mode])
   const load3D = later
 
+  // a press on the cup that then moves more than 14px counts as a drag (a tap or a scroll that the browser
+  // takes over doesn't). Listens on the box around the 3D canvas: the scene's own pointer events bubble up to it.
+  useEffect(() => {
+    const el = canvas.current
+    if (!live || dragged || !el) return
+    let x0 = NaN
+    let y0 = NaN
+    const down = (e: PointerEvent) => {
+      x0 = e.clientX
+      y0 = e.clientY
+    }
+    const move = (e: PointerEvent) => {
+      if (!Number.isNaN(x0) && Math.hypot(e.clientX - x0, e.clientY - y0) > 14) setDragged(true)
+    }
+    const up = () => {
+      x0 = NaN
+    }
+    el.addEventListener("pointerdown", down, { passive: true })
+    el.addEventListener("pointermove", move, { passive: true })
+    window.addEventListener("pointerup", up, { passive: true })
+    window.addEventListener("pointercancel", up, { passive: true })
+    return () => {
+      el.removeEventListener("pointerdown", down)
+      el.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+      window.removeEventListener("pointercancel", up)
+    }
+  }, [live, dragged])
+
   useEffect(() => {
     if (!stillReady || flown.current) return
     const root = document.documentElement
@@ -286,7 +319,6 @@ export function HeroCup() {
               // fade in once the first frame is on screen (two frames later)
               requestAnimationFrame(() => requestAnimationFrame(() => setLive(true)))
             }}
-            tiltButtonClassName="absolute bottom-1 left-1/2 inline-flex min-h-10 -translate-x-1/2 cursor-pointer items-center whitespace-nowrap rounded-full border-[1.5px] border-roast bg-cream px-4 font-sans text-[13px] font-bold leading-none text-roast transition-colors hover:bg-roast hover:text-cream pointer-fine:hidden"
           />
           </div>
         )}
@@ -298,11 +330,24 @@ export function HeroCup() {
         {sticker}
       </p>
 
-      <p aria-hidden="true" className="hero-caption">
-        <svg viewBox="0 0 28 22" className="h-[18px] w-[22px]" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M25 19c-6 .8-13-1.6-16.5-7.8C7 8.6 6.6 6 6.8 3" />
-          <path d="M3 6.4 6.8 2.6l3.7 4" />
-        </svg>
+      {/* the drag hint (styles: .hero-caption / .hero-drag in app/globals.css) */}
+      <p aria-hidden="true" className="hero-caption" data-dragged={dragged || undefined}>
+        <span className="hero-drag">
+          {/* a turn arrow, pointing both ways */}
+          <svg viewBox="0 0 32 12" className="hero-drag__arc" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 10Q16 0 28 10" />
+            <path d="M8 9.7 4 10l1.06-3.86" />
+            <path d="M24 9.7 28 10l-1.06-3.86" />
+          </svg>
+          {/* a pointing hand that sways left and right under it, like it's turning the cup */}
+          <svg viewBox="0 0 24 24" className="hero-drag__hand" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M22 14a8 8 0 0 1-8 8" />
+            <path d="M18 11v-1a2 2 0 0 0-4 0" />
+            <path d="M14 10V9a2 2 0 0 0-4 0v1" />
+            <path d="M10 9.5V4a2 2 0 0 0-4 0v10" />
+            <path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+          </svg>
+        </span>
         {model.hint}
       </p>
     </div>

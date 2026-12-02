@@ -144,6 +144,10 @@ export const space = {
     "A slow bar, a few good seats by the window, and nowhere you need to be. Watch your coffee get poured, then take all the time you want with it.",
   /** screen readers + keyboard: the row of photos */
   rowLabel: "photos of the space",
+  /** the little guide under the photos (decorative): while scrolling moves the row … */
+  scrollHint: "keep scrolling, there's more",
+  /** … and with reduced motion, where the row is swiped sideways instead */
+  swipeHint: "swipe sideways to look around",
   photos: [
     { caption: "the bench", alt: "Cushioned bench seats under the plants, with coffee and pastries on a round white table", src: "/images/space/window-seats.webp", width: 829, height: 1168, heightShare: 0.5 },
     { caption: "the bar", alt: "The bar at night, with a framed print of coffee cups and the warm counter light", src: "/images/space/the-bar.webp", width: 830, height: 1174, heightShare: 0.38 },
