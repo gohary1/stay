@@ -1,7 +1,8 @@
 "use client"
 
 /**
- * DEV ONLY — the "cup nudge" group in the shared tuning panel (?tune=nudge).
+ * DEV ONLY — the "cup nudge" group in the shared tuning panel (?tune=nudge): the idle nudge, its ↻ arrow,
+ * and the "drag to turn me." caption under the cup.
  * HeroCup.tsx loads this file only inside a NODE_ENV === "development" check when the URL has ?tune,
  * so none of it ships. Values → components/home/cup-nudge.ts (cupNudgeDefaults).
  * Arrow changes show at once; timing / angle / ease apply from the next nudge ("▶ nudge again" starts over now,
@@ -27,7 +28,7 @@ export function registerNudgeTuning(api: NudgeTuneApi): () => void {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) api.set(load(JSON.parse(raw)))
   } catch {}
-  return registerTuneGroup({ id: "nudge", title: "cup nudge", render: () => <NudgeGroup api={api} /> })
+  return registerTuneGroup({ id: "nudge", title: "cup nudge + drag caption", render: () => <NudgeGroup api={api} /> })
 }
 
 type NumKey = Exclude<keyof CupNudge, "easing">
@@ -45,6 +46,12 @@ const arrow: Row[] = [
   { key: "arrowY", label: "up/down", note: "% of cup box", min: -60, max: 60, step: 1, unit: "%" },
   { key: "arrowOpacity", label: "opacity", min: 0.1, max: 1, step: 0.05 },
 ]
+const caption: Row[] = [
+  { key: "captionX", label: "left/right", min: -200, max: 200, step: 1, unit: "px" },
+  { key: "captionY", label: "up/down", min: -200, max: 200, step: 1, unit: "px" },
+  { key: "captionSize", label: "text size", min: 10, max: 24, step: 0.5, unit: "px" },
+  { key: "captionOpacity", label: "opacity", min: 0.1, max: 1, step: 0.05 },
+]
 
 function NudgeGroup({ api }: { api: NudgeTuneApi }) {
   const [values, setValues, reset] = useStoredValues(STORAGE_KEY, cupNudgeDefaults, load)
@@ -61,6 +68,8 @@ function NudgeGroup({ api }: { api: NudgeTuneApi }) {
       {timing.slice(3).map(row)}
       <SubHeading>↻ arrow</SubHeading>
       {arrow.map(row)}
+      <SubHeading>“drag to turn me.” caption</SubHeading>
+      {caption.map(row)}
       <GroupButtons values={values} onReset={reset}>
         <button type="button" onClick={() => api.replay()} className={`${pillButton} bg-roast text-cream`}>
           ▶ nudge again

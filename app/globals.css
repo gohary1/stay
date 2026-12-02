@@ -298,19 +298,27 @@
     text-align: center;
   }
 
+  /* "drag to turn me.": place, size and strength from cup-nudge.ts (--caption-*, dev: ?tune=nudge) */
   .hero-caption {
     position: absolute;
     top: calc(100% + 0.25rem);
     left: 50%;
-    translate: -50% 0;
+    translate: calc(-50% + var(--caption-x, 0px)) var(--caption-y, 0px);
     display: flex;
     align-items: flex-end;
     gap: 0.35rem;
     white-space: nowrap;
     pointer-events: none;
-    font-size: 14px;
+    font-size: var(--caption-size, 14px);
     font-weight: 500;
     color: color-mix(in srgb, var(--color-roast) 75%, transparent);
+    opacity: var(--caption-opacity, 1);
+  }
+  /* the little curved arrow: 22 × 18 px at the 14px text size, grows with the text */
+  .hero-caption__icon {
+    flex: none;
+    width: 1.5714em;
+    height: 1.2857em;
   }
   /* mouse devices: the cup fills the top ~3/4 of its box (room to tip), so tuck the caption
      into the empty bottom of the box. Touch devices keep it below. */

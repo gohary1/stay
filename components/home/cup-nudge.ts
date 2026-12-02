@@ -8,6 +8,8 @@
  * rest of the visit (sessionStorage). Any press cancels a nudge in progress at once.
  * Only on the live cup, never on the still. Reduced motion: no nudge, just the arrow, shown once, without fading.
  *
+ * The "drag to turn me." caption's place, size and strength live here too (they're read by the CSS).
+ *
  * Dev: tune these live with ?tune=nudge, then "copy values" and paste them here.
  */
 import type { App } from "@/components/three/StayCup"
@@ -34,6 +36,15 @@ export const cupNudgeDefaults = {
   arrowY: 30,
   /** how strong the arrow is at its fullest (0–1) */
   arrowOpacity: 0.85,
+  // the "drag to turn me." caption under the cup (always there while the cup can be dragged)
+  /** move it left (−) or right (+), px */
+  captionX: 0,
+  /** move it up (−) or down (+), px */
+  captionY: 0,
+  /** text size, px (the little arrow grows with it) */
+  captionSize: 14,
+  /** how strong it is (0–1; 1 = as designed) */
+  captionOpacity: 1,
 }
 export type CupNudge = typeof cupNudgeDefaults
 export const nudgeEasingNames = spaceEasingNames
@@ -45,6 +56,10 @@ export function cupNudgeCssVars(t: CupNudge): Record<string, string> {
     "--nudge-x": `${t.arrowX}%`,
     "--nudge-y": `${t.arrowY}%`,
     "--nudge-opacity": String(t.arrowOpacity),
+    "--caption-x": `${t.captionX}px`,
+    "--caption-y": `${t.captionY}px`,
+    "--caption-size": `${t.captionSize}px`,
+    "--caption-opacity": String(t.captionOpacity),
   }
 }
 

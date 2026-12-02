@@ -362,7 +362,7 @@ export function HeroCup() {
       </p>
 
       <p aria-hidden="true" className="hero-caption">
-        <svg viewBox="0 0 28 22" className="h-[18px] w-[22px]" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+        <svg viewBox="0 0 28 22" className="hero-caption__icon" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
           <path d="M25 19c-6 .8-13-1.6-16.5-7.8C7 8.6 6.6 6 6.8 3" />
           <path d="M3 6.4 6.8 2.6l3.7 4" />
         </svg>
