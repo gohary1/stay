@@ -36,9 +36,9 @@ export const site = {
 
   nav: {
     links: [
+      { label: "home", href: "/" },
       { label: "menu", href: "/menu" },
       { label: "our corner", href: "/#corner" },
-      { label: "visit", href: "/#visit" },
     ],
     cta: { label: "find us", href: "/#visit" },
     openMenu: "open menu",

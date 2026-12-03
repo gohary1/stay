@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useLenis } from "lenis/react"
 import { useEffect, useId, useState, type CSSProperties } from "react"
 import { cn } from "@/lib/utils"
 import { site } from "@/content/site"
@@ -79,6 +80,25 @@ export function Nav({
     return () => window.removeEventListener("keydown", onKey)
   }, [open])
 
+  // phone menu open: the page behind (dimmed) doesn't scroll. Lenis stops, and html[data-nav-open] stops a
+  // finger's native scroll (globals.css). The panel only exists below 768px, so this never runs on desktop.
+  const lenis = useLenis()
+  useEffect(() => {
+    if (!open) return
+    const root = document.documentElement
+    root.toggleAttribute("data-nav-open", true)
+    lenis?.stop()
+    // turned (or resized) to desktop width while open: the panel is gone there, so close
+    const wide = matchMedia("(min-width: 768px)")
+    const onWide = () => wide.matches && setOpen(false)
+    wide.addEventListener("change", onWide)
+    return () => {
+      root.removeAttribute("data-nav-open")
+      lenis?.start()
+      wide.removeEventListener("change", onWide)
+    }
+  }, [open, lenis])
+
   const linkClass = cn(
     "inline-flex min-h-11 items-center rounded-full px-3 text-[17px] font-bold transition-colors",
     dark ? "text-cream hover:bg-cream/10" : solid ? "text-roast hover:bg-cream" : "text-roast hover:bg-oat",
@@ -102,7 +122,12 @@ export function Nav({
       data-anim="nav"
       inert={hidden || undefined}
     >
-      <nav aria-label="Main" className="flex w-full items-center justify-between gap-4 px-5 py-4 sm:px-8 sm:py-6 lg:px-10">
+      {/* phones: dims the whole page behind the open menu (roast at 50%); a tap on it closes the menu.
+          Before the nav bar, so the bar (logo, ×) and the panel stay crisp on top of it.
+          Not focusable (the × button and Escape close it too), hidden from screen readers. */}
+      <div aria-hidden="true" data-open={open || undefined} className="nav-dim md:hidden" onClick={() => setOpen(false)} />
+
+      <nav aria-label="Main" className="relative flex w-full items-center justify-between gap-4 px-5 py-4 sm:px-8 sm:py-6 lg:px-10">
         <Link href="/" aria-label={site.nav.homeLabel} className="inline-flex min-h-11 items-center">
           <Logo className="h-9 sm:h-10" />
         </Link>

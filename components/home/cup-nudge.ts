@@ -68,12 +68,17 @@ export type CupNudge = typeof cupNudgeDefaults
  *   desktop   ≥ DESKTOP_FROM px (the same switch point as the big-screen hero look in hero-tuning.ts)
  */
 export const cupNudgePhone: Partial<CupNudge> = {
-  arrowSize: 22,
-  captionX: -2,
-  captionY: -29,
-  stickerX: 39,
-  stickerY: -57,
-  stickerScale: 1,
+  arrowSize: 16,
+  arrowX: -33,
+  arrowY: 24,
+  arrowOpacity: 0.5,
+  captionX: -3,
+  captionY: -57,
+  captionSize: 10,
+  captionOpacity: 0.8,
+  stickerX: 17,
+  stickerY: -72,
+  stickerScale: 0.75,
   stickerTilt: 24,
   stickerOpacity: 0.8,
 }
