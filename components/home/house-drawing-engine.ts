@@ -20,6 +20,11 @@ import { houseSetAt, penOrder, poly, type HouseSetName, type HouseTuning, type P
 const NS = "http://www.w3.org/2000/svg"
 /** the traced house: strokes in the logo's own pixel coordinates, the house's box [x, y, w, h], line thickness */
 const HOUSE = house as unknown as { box: [number, number, number, number]; thick: number; strokes: Pt[][] }
+/** the window / door lights: when they start (share of the drawing done) and how they ease in and out */
+const LIGHT_AT = 0.9
+const LIGHT_IN = "opacity 1.6s cubic-bezier(0.45, 0, 0.2, 1)"
+const LIGHT_OUT = "opacity 0.5s ease-out"
+
 /** door knob (logo coords), and the window/door glows: [x, y, rx, ry] */
 const KNOB: Pt = [424, 384]
 const GLOWS = [
@@ -176,7 +181,7 @@ export function createHouseDrawing(els: HouseEls, initial: HouseSets) {
     const Tr = (p: Pt): Pt => [hx + (p[0] - bx) * sc, hy + (p[1] - by) * sc]
     const fadeIn = (e: SVGElement) => {
       e.style.opacity = "0"
-      e.style.transition = "opacity .8s"
+      e.style.transition = LIGHT_IN
       finals.push(e)
     }
 
@@ -291,9 +296,14 @@ export function createHouseDrawing(els: HouseEls, initial: HouseSets) {
     snap = false
 
     draw(shown)
-    const done = shown >= 0.999
+    // the lights start to come on a little before the last stroke ends, and ease in slowly;
+    // scrolling back up they go out quicker
+    const done = shown >= LIGHT_AT
     if (done !== lastDone) {
-      for (const e of finals) e.style.opacity = done ? "1" : "0"
+      for (const e of finals) {
+        e.style.transition = done ? LIGHT_IN : LIGHT_OUT
+        e.style.opacity = done ? "1" : "0"
+      }
       lastDone = done
     }
 

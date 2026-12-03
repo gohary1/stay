@@ -13,12 +13,12 @@ const shapes = ["a", "b", "c", "d"] as const
 /**
  * Sour Gummy Bold's "o": ink 0.53em wide, 0.5em tall, sitting on the baseline; the span's top is the font's
  * ascent (0.996em above the baseline). The pastry is 0.5em + 2px, centred where the letter's ink is
- * (the extra 2px is split as 1px on each side, so it grows evenly around the same centre).
+ * (the extra 2px is split as 1px on each side, so it grows evenly around the same centre), then lifted 2px.
  */
 const DONUT_STYLE = {
   position: "absolute",
   left: "calc(0.047em - 1px)",
-  top: "calc(0.496em - 1px)",
+  top: "calc(0.496em - 3px)", // 2px higher than centred, so it sits level with the other letters
   width: "calc(0.5em + 2px)",
   height: "calc(0.5em + 2px)",
   maxWidth: "none",

@@ -543,10 +543,27 @@
     font-size: 14px;
     color: color-mix(in srgb, var(--color-cream) 70%, transparent);
     pointer-events: none;
-    transition: opacity 0.5s ease-out;
+    transition: opacity 0.4s ease-out;
   }
   .film-status[data-hidden] {
     opacity: 0;
+  }
+  /* the live 3D film (V60Film.tsx): hidden until it's ready, then fades in over "brewing…" in about 0.4 s.
+     Usually that happens long before the section is on screen, so nobody sees it. */
+  .film-live {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.4s ease-out;
+  }
+  .film-live[data-ready] {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .film-status,
+    .film-live {
+      transition: none;
+    }
   }
 
   .film-intro {

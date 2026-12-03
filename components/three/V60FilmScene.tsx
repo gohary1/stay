@@ -30,9 +30,12 @@ export type FilmSceneHandle = { frame: (p: number, dt: number) => void }
  * - The background is redrawn only when something visible changed.
  * - It never runs its own loop: V60Film calls frame() while the section is on screen.
  * - `still` (reduced motion): one frame of the wide "wait" shot mid-pour, no lean; re-drawn only on resize.
+ * - `data`: the model file already downloaded (V60Film.tsx fetches it early, at low priority); without it the
+ *   model is loaded from `src` here. Once ready it draws one (hidden) first frame, then waits for frame() calls.
  */
 export default function V60FilmScene({
   src,
+  data,
   words,
   tuning,
   still,
@@ -40,6 +43,7 @@ export default function V60FilmScene({
   onError,
 }: {
   src: string
+  data?: ArrayBuffer | null
   words: readonly string[]
   tuning: RefObject<V60FilmTuning>
   still: boolean
@@ -54,6 +58,9 @@ export default function V60FilmScene({
     const count = words.length
 
     const renderer = new THREE.WebGLRenderer({ antialias: true })
+    // reading the shader logs makes the graphics driver finish every shader on the spot (a longer freeze while the
+    // film prepares); keep that check in development only
+    renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production"
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
     if ("transmissionResolutionScale" in renderer) renderer.transmissionResolutionScale = 0.6
     renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -252,11 +259,16 @@ export default function V60FilmScene({
       renderer.setSize(w, h, false)
       camera.aspect = w / h
       camera.updateProjectionMatrix()
+      // the words image is sent to the graphics card again on every frame while the camera moves, so its size
+      // is what decides the frame rate. Desktop: 1024 wide (up to 2048 tall). Phones (tall screens): at most
+      // 1024 tall, about the sharpness the film is drawn at there (pixel ratio 1.5), and ~4x less to send
+      // than before (that took phones from 60 to ~25 frames per second while the camera moved)
+      const long = filmBandAt(window.innerWidth) === "phone" ? 1024 : 2048
       bgW = 1024
       bgH = Math.round((1024 * h) / w)
-      if (bgH > 2048) {
-        bgH = 2048
-        bgW = Math.round((2048 * w) / h)
+      if (bgH > long) {
+        bgH = long
+        bgW = Math.round((long * w) / h)
       }
       bgc.width = bgW
       bgc.height = bgH
@@ -279,9 +291,9 @@ export default function V60FilmScene({
     // ---------------------------------------------------------------- model
     // only used to prepare the glass pass's shader versions ahead of time (see compileAsync below)
     const warmTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(
-      src,
-      (gltf) => lightReady.then(() => {
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    const onModel = (gltf: { scene: THREE.Group; animations: THREE.AnimationClip[] }) =>
+      lightReady.then(() => {
         // (the shaders depend on the lighting, so it has to be in place before they are prepared)
         if (disposed) return
         const model = gltf.scene
@@ -342,10 +354,10 @@ export default function V60FilmScene({
           frame(lastP, 0)
           onReady({ frame })
         })()
-      }),
-      undefined,
-      () => onError?.(),
-    )
+      })
+    // downloaded early (V60Film.tsx): unpack it straight from memory; otherwise load the file here
+    if (data) loader.parse(data, src.slice(0, src.lastIndexOf("/") + 1), onModel, () => onError?.())
+    else loader.load(src, onModel, undefined, () => onError?.())
 
     return () => {
       disposed = true
@@ -368,7 +380,7 @@ export default function V60FilmScene({
       renderer.dispose()
       renderer.domElement.remove()
     }
-  }, [src, words, tuning, still, onReady, onError])
+  }, [src, data, words, tuning, still, onReady, onError])
 
   return <div ref={box} style={{ width: "100%", height: "100%" }} />
 }

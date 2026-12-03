@@ -7,6 +7,7 @@ import { heroCupLook, heroTuningDefaults, type CupLook } from "./hero-tuning"
 import { cupEntranceAt, cupEntranceDefaults, playCupEntrance, type CupEntranceTuning } from "./cup-entrance"
 import { cupNudgeCss, cupNudgeCssVars, cupNudgeDefaults, rememberCupDragged, startCupNudge, type CupNudge, type NudgeController } from "./cup-nudge"
 import { wants3D } from "@/components/three/device-gate"
+import { markCupLive, markCupLoading, resetCupLive } from "./hero-cup-signal"
 import { cupStillSets, cupStillSrcSet, cupStillUrl } from "./cup-stills"
 import type { App } from "@/components/three/StayCup"
 
@@ -140,6 +141,9 @@ export function HeroCup() {
     }
   }, [play])
 
+  // leaving the homepage: the next visit's cup has to come up again before the film's work starts
+  useEffect(() => resetCupLive, [])
+
   // the idle nudge: starts once the live cup is on screen (never on the still)
   useEffect(() => {
     const app = liveApp.current
@@ -206,6 +210,7 @@ export function HeroCup() {
       started = true
       off.forEach((f) => f())
       setLater(true)
+      markCupLoading() // the v60 film holds its download until the cup is up (V60Film.tsx)
     }
     const startOnTouchDevice = () => {
       const box = canvas.current
@@ -347,7 +352,12 @@ export function HeroCup() {
             onReady={(app) => {
               liveApp.current = app
               // fade in once the first frame is on screen (two frames later)
-              requestAnimationFrame(() => requestAnimationFrame(() => setLive(true)))
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => {
+                  setLive(true)
+                  markCupLive() // the v60 film waits for this before its own heavy work (V60Film.tsx)
+                }),
+              )
             }}
             onDrag={() => {
               // a real drag: the hint has done its job, for the rest of the visit

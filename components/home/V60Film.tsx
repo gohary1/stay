@@ -17,6 +17,8 @@ import {
   type V60FilmTuning,
 } from "./v60-film"
 import { filmScroll, installFilmLinks } from "./film-scroll"
+import { cupLoading, onCupLive } from "./hero-cup-signal"
+import { wants3D } from "@/components/three/device-gate"
 
 // three.js only runs in the browser — load it after the page
 // through components/three/scenes.ts, shared with the hero cup: one copy of three.js for both
@@ -105,21 +107,153 @@ export function V60Film() {
   }, [])
   const handleError = useCallback(() => setStatus("error"), [])
 
-  // only start the 3D film when it's about a screen away, so it doesn't compete with the hero cup
-  const [near, setNear] = useState(false)
+  // Getting the 3D film ready early, so "brewing…" almost never shows. Two steps:
+  //  1. download the model (2.4 MB) at low priority, into memory
+  //  2. prepare it: mount the scene, which builds it, readies its shaders and textures and draws one hidden
+  //     first frame (the heavy part), then waits; it only draws again once the section is on screen
+  // When, by device:
+  //  - desktop (mouse): download at once (during the preloader); prepare after the preloader has lifted and the
+  //    hero cup is up, at the first quiet moment (no scrolling for a moment, the browser idle)
+  //  - capable phones (pass the device check, like the live hero cup): download once the hero cup is up, prepare
+  //    at the first quiet moment after that
+  //  - weak phones (fail the device check): both only at the deadline below
+  //  - everyone, the deadline: about 2 screens away from the section and still not prepared → prepare now,
+  //    even mid-scroll (after the download, if that's still running)
+  // Leaving the homepage cancels the download (AbortController). This component only exists on the homepage,
+  // so /menu never asks for any of it.
+  const [model, setModel] = useState<{ data: ArrayBuffer | null } | null>(null)
   useEffect(() => {
     const el = filmRef.current
     if (!el) return
+    const kind = !matchMedia("(pointer: coarse)").matches ? "desktop" : wants3D() ? "phone" : "weak"
+    const ac = new AbortController()
+    const cleanups: (() => void)[] = []
+    let data: ArrayBuffer | null = null
+    let downloaded = false // finished, or failed (then the scene loads the file itself)
+    let downloadStarted = false
+    let wantPrepare = false
+    let prepared = false
+
+    const prepare = () => {
+      if (prepared || !wantPrepare || !downloaded) return
+      prepared = true
+      setModel({ data })
+    }
+    const download = () => {
+      if (downloadStarted) return
+      downloadStarted = true
+      fetch(pour.src, { signal: ac.signal, priority: "low" } as RequestInit)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((b) => {
+          data = b
+        })
+        .catch(() => {}) // left the page (aborted), or failed: the scene will try the file itself
+        .finally(() => {
+          if (ac.signal.aborted) return
+          downloaded = true
+          prepare()
+        })
+    }
+    const prepareSoon = () => {
+      wantPrepare = true
+      download()
+      prepare()
+    }
+
+    // the first quiet moment: no input at all for 600 ms (scroll, wheel, touch, mouse, cup drag, keys), then the
+    // browser's next idle moment
+    const whenQuiet = (cb: () => void) => {
+      let timer = 0
+      let idle = 0
+      const ric = typeof window.requestIdleCallback === "function"
+      const cancelIdle = () => (ric ? window.cancelIdleCallback(idle) : window.clearTimeout(idle))
+      const arm = () => {
+        window.clearTimeout(timer)
+        cancelIdle()
+        timer = window.setTimeout(() => {
+          idle = ric ? window.requestIdleCallback(done, { timeout: 1500 }) : window.setTimeout(done, 0)
+        }, 600)
+      }
+      const events = ["scroll", "wheel", "touchstart", "touchmove", "pointerdown", "pointermove", "keydown"] as const
+      const off = () => {
+        window.clearTimeout(timer)
+        cancelIdle()
+        for (const ev of events) window.removeEventListener(ev, arm)
+      }
+      function done() {
+        off()
+        cb()
+      }
+      for (const ev of events) window.addEventListener(ev, arm, { passive: true })
+      arm()
+      cleanups.push(off)
+    }
+    // the preloader curtain has lifted (html.preloader-wait is gone)
+    const afterPreloader = (cb: () => void) => {
+      const root = document.documentElement
+      if (!root.classList.contains("preloader-wait")) return cb()
+      const mo = new MutationObserver(() => {
+        if (root.classList.contains("preloader-wait")) return
+        mo.disconnect()
+        cb()
+      })
+      mo.observe(root, { attributes: true, attributeFilter: ["class"] })
+      cleanups.push(() => mo.disconnect())
+    }
+    // the hero cup's live 3D is up. If it hasn't even started loading 6 s after this is asked (the visitor
+    // scrolled away first, so it waits), go on without it; once it is loading, wait for it, so the two downloads
+    // never share a slow connection (at most 60 s, in case it never makes it)
+    const afterCup = (cb: () => void) => {
+      let fired = false
+      const once = () => {
+        if (fired) return
+        fired = true
+        window.clearTimeout(t)
+        window.clearTimeout(t2)
+        offCup()
+        cb()
+      }
+      const t = window.setTimeout(function wait() {
+        if (!cupLoading()) once()
+        else t2 = window.setTimeout(once, 54000)
+      }, 6000)
+      let t2 = 0
+      const offCup = onCupLive(once)
+      cleanups.push(() => {
+        window.clearTimeout(t)
+        window.clearTimeout(t2)
+        offCup()
+      })
+    }
+
+    if (kind === "desktop") {
+      download()
+      afterPreloader(() => afterCup(() => whenQuiet(prepareSoon)))
+    } else if (kind === "phone") {
+      afterPreloader(() =>
+        afterCup(() => {
+          download()
+          whenQuiet(prepareSoon)
+        }),
+      )
+    }
+
+    // the deadline, for everyone: about 2 screens away
     const io = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return
-        setNear(true)
         io.disconnect()
+        prepareSoon()
       },
-      { rootMargin: "100% 0px" },
+      { rootMargin: "200% 0px" },
     )
     io.observe(el)
-    return () => io.disconnect()
+
+    return () => {
+      ac.abort()
+      io.disconnect()
+      for (const off of cleanups) off()
+    }
   }, [])
 
   // the film loop: runs only while the section is on screen
@@ -354,16 +488,25 @@ export function V60Film() {
       <div ref={stageRef} className="film-stage">
         {/* the 3D box (decorative): canvas, loading text and sticker */}
         <div className="film-canvas" aria-hidden="true">
-          {near && (
-            <V60FilmScene
-              src={pour.src}
-              words={WORDS}
-              tuning={tuning}
-              still={still}
-              onReady={handleReady}
-              onError={handleError}
-            />
-          )}
+          {/* the live film: mounted once it's time to prepare it (above); fades in over the "brewing…" text when ready */}
+          <div
+            className="film-live"
+            data-ready={status === "ready" ? "" : undefined}
+            // size set here too, so the film always fills its box even if the stylesheet is late or stale
+            style={{ position: "absolute", inset: 0 }}
+          >
+            {model && (
+              <V60FilmScene
+                src={pour.src}
+                data={model.data}
+                words={WORDS}
+                tuning={tuning}
+                still={still}
+                onReady={handleReady}
+                onError={handleError}
+              />
+            )}
+          </div>
           <p className="film-status" data-hidden={status === "ready" ? "" : undefined}>
             {status === "error" ? pour.error : pour.loading}
           </p>
