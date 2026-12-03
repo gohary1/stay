@@ -21,8 +21,8 @@ const NS = "http://www.w3.org/2000/svg"
 /** the traced house: strokes in the logo's own pixel coordinates, the house's box [x, y, w, h], line thickness */
 const HOUSE = house as unknown as { box: [number, number, number, number]; thick: number; strokes: Pt[][] }
 /** the window / door lights: when they start (share of the drawing done) and how they ease in and out */
-const LIGHT_AT = 0.9
-const LIGHT_IN = "opacity 1.6s cubic-bezier(0.45, 0, 0.2, 1)"
+const LIGHT_AT = 0.985
+const LIGHT_IN = "opacity 1.3s cubic-bezier(0.45, 0, 0.2, 1)"
 const LIGHT_OUT = "opacity 0.5s ease-out"
 
 /** door knob (logo coords), and the window/door glows: [x, y, rx, ry] */
