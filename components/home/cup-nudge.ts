@@ -5,8 +5,10 @@
  * turns a little to the left and eases back, as if nudged by an invisible hand (stay-cup-scene.js nudge(), so it
  * goes through the cup's own smoothing), while a small ↻ arrow fades in beside it and out again afterwards.
  * Up to `repeats` more times, `gap` seconds apart, while nobody interacts. Any press cancels a nudge in progress at
- * once, and nothing nudges while a finger / mouse button is down. A drag only pauses it: `afterDrag` seconds after the
- * visitor lets go it nudges again (even if the cup is still easing back upright) and starts over (+ `repeats`).
+ * once, and nothing nudges while a finger / mouse button is down. A drag only pauses it: after the visitor lets go,
+ * the cup heads back upright (`returnDelay`, `returnSpeed`: quick, so it's home ~1.2 s after a normal drag), and
+ * `afterDrag` seconds after it's upright it nudges again (+ `repeats`). It waits for upright on purpose: a nudge
+ * on a cup that's still swinging back is lost in that movement, and looks like no nudge at all.
  * Only on the live cup, never on the still. Reduced motion: no nudge, just the arrow, shown once, without fading.
  * It never starts while the "one more? we won't tell." bubble is still popping in: its first wait (`delay`) counts
  * from when the bubble has fully appeared (hero-bubble.ts; `after` below).
@@ -28,8 +30,12 @@ export const cupNudgeDefaults = {
   duration: 1.35,
   /** how the turn speeds up and slows down (the site's easing presets) */
   easing: "smooth" as SpaceEasing,
-  /** seconds after letting go of a drag before it nudges again (doesn't wait for the cup to be upright) */
-  afterDrag: 1.5,
+  /** after letting go of a drag: seconds the cup holds its tilt before heading back upright … */
+  returnDelay: 0.25,
+  /** … how fast it then comes back (higher = quicker; 2.2 = the old, slow return) … */
+  returnSpeed: 4,
+  /** … and seconds after it's upright again before it nudges (all three together: ~1.3–1.5 s after letting go) */
+  afterDrag: 0.15,
   /** how many more times it may nudge after the first */
   repeats: 2,
   /** seconds between nudges */
@@ -135,6 +141,8 @@ export function cupNudgeCssVars(t: CupNudge): Record<string, string> {
 export type NudgeController = {
   /** the visitor dragged the cup: pause, and start over once they've let go and the cup is upright again */
   dragged: () => void
+  /** dev: the tuning changed (applies the cup's return settings now) */
+  retune: () => void
   /** dev: start over now (first nudge right away) */
   replay: () => void
   /** unmount */
@@ -186,15 +194,18 @@ export function startCupNudge(
     const { q, flingV } = app.state
     return 2 * Math.acos(Math.min(1, Math.abs(q.w))) < 0.035 && flingV.lengthSq() === 0
   }
-  /** waits until the cup is upright (unless `uprightFirst` is false), then `seconds` more, then nudges */
-  const schedule = (seconds: number, uprightFirst = true) => {
+  /** waits until the cup is upright, then `seconds` more, then nudges */
+  const schedule = (seconds: number) => {
     window.clearTimeout(timer)
     if (done || held) return
     const wait = () => {
-      timer = !uprightFirst || upright() ? window.setTimeout(fire, seconds * 1000) : window.setTimeout(wait, 150)
+      timer = upright() ? window.setTimeout(fire, seconds * 1000) : window.setTimeout(wait, 50)
     }
     wait()
   }
+  // how the cup comes back after a drag (the scene's own setting, changed live)
+  const applyReturn = () => app.setReturn(tuning().returnDelay, tuning().returnSpeed)
+  applyReturn()
   let justDragged = false // the press now ending was a drag of the cup
   /** may it nudge (again)? and how long to wait for the next one */
   const more = () => played === 0 || (!reduced && played <= tuning().repeats)
@@ -239,9 +250,9 @@ export function startCupNudge(
     if (!pressed) return
     pressed = false
     if (justDragged) {
-      // let go of a drag: nudge again soon, even while the cup is still easing back
+      // let go of a drag: nudge again as soon as the cup is back upright
       justDragged = false
-      if (!done && !running) schedule(tuning().afterDrag, false)
+      if (!done && !running) schedule(tuning().afterDrag)
       return
     }
     if (!done && !running && more()) schedule(nextWait())
@@ -275,6 +286,7 @@ export function startCupNudge(
       if (running) app.cancelNudge()
       hideArrow(reduced ? 0 : 150)
     },
+    retune: applyReturn,
     replay() {
       held = false
       played = 0

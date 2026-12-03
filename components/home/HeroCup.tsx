@@ -80,6 +80,9 @@ export function HeroCup() {
   const [later, setLater] = useState(false)
   const [stillReady, setStillReady] = useState(false)
   const [live, setLive] = useState(false)
+  // bumps each time a (new) live cup is ready: if the scene is ever rebuilt (dev: the cup file changes, or the
+  // tune panel changes the cup's look), the nudge restarts on the new cup instead of driving the old one
+  const [appKey, setAppKey] = useState(0)
   const [shown, setShown] = useState(false)
   const canvas = useRef<HTMLDivElement>(null)
   const stillImg = useRef<HTMLImageElement>(null)
@@ -186,7 +189,7 @@ export function HeroCup() {
       ctl.stop()
       nudger.current = null
     }
-  }, [live])
+  }, [live, appKey])
 
   // dev + ?tune=nudge: the nudge's group in the tuning panel
   useEffect(() => {
@@ -198,6 +201,7 @@ export function HeroCup() {
       off = m.registerNudgeTuning({
         set: (t) => {
           nudgeTuning.current = t
+          nudger.current?.retune()
           for (const [k, v] of Object.entries(cupNudgeCssVars(t))) cupBox.current?.style.setProperty(k, v)
         },
         replay: () => nudger.current?.replay(),
@@ -405,6 +409,7 @@ export function HeroCup() {
             autoReturn={cup.autoReturn}
             onReady={(app) => {
               liveApp.current = app
+              setAppKey((k) => k + 1)
               // fade in once the first frame is on screen (two frames later)
               requestAnimationFrame(() =>
                 requestAnimationFrame(() => {

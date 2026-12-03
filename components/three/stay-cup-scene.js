@@ -1,5 +1,5 @@
 // Stay iced cup – interactive scene (plain three.js, framework-free).
-// - Drag the cup to turn it in any direction (it eases back upright after you let go). Only the cup itself grabs
+// - Drag the cup to turn it in any direction (it eases back upright after you let go: returnDelay, returnSpeed, setReturn()). Only the cup itself grabs
 //   (its real shape + grabMargin px), not the empty drawing area around it. Phones: a finger has to move sideways
 //   first (touchSlop px) to turn the cup; up/down first is left to the page, so scrolling past never counts as a drag.
 // - The coffee stays level with the ground, sloshes when you move it, and keeps its volume (upside down too).
@@ -221,6 +221,7 @@ export function adaptivePixelRatio(renderer, { max = 3, minFps = 50, enabled = t
 export function createStayCup(container, url, opts = {}) {
   const o = {
     background: '#FCFCE4', autoReturn: true, returnDelay: 1.2, dragSpeed: 0.008,
+    returnSpeed: 2.2,                       // how fast it eases back upright once returnDelay has passed (higher = quicker; setReturn() changes both live)
     sloshFreq: 1.4, sloshDamping: 0.20, sloshGain: 0.45,       // thick frappuccino: slow, heavy slosh
     topperSpin: 2.5,
     exposure: 1.1, envIntensity: 0.75,      // overall brightness of the scene
@@ -678,7 +679,7 @@ export function createStayCup(container, url, opts = {}) {
     }
     // ease back upright after the user lets go
     if (o.autoReturn && !dragging && state.time - state.lastInput > o.returnDelay) {
-      state.q.slerp(new THREE.Quaternion(), 1 - Math.exp(-dt * 2.2));
+      state.q.slerp(new THREE.Quaternion(), 1 - Math.exp(-dt * o.returnSpeed));
     }
     updateTilt(dt);
     updateMouseLean(dt);
@@ -854,6 +855,8 @@ export function createStayCup(container, url, opts = {}) {
     debug: () => ({ c: clip.constant, n: clip.normal.toArray(), table0: table[0], table90: table[90], table180: table[180] }),
     setRotation(q) { state.q.copy(q); state.lastQ.copy(state.qTilt).multiply(q); state.lastInput = state.time; },
     nudge, cancelNudge,                     // the "you can drag me" hint (see above)
+    // after letting go: seconds the cup holds its tilt, and how fast it then eases back upright (no restart needed)
+    setReturn(delay, speed) { if (delay >= 0) o.returnDelay = delay; if (speed > 0) o.returnSpeed = speed; },
     boost: (ms) => wake(ms),                // full frame rate for the next ms (e.g. while the page animates the cup's box)
     // what it draws at right now: pixel ratio (after any adaptive step) and frames per second (for a debug label)
     stats: ratio.stats,

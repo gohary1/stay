@@ -37,9 +37,13 @@ const timing: Row[] = [
   { key: "delay", label: "first nudge", note: "after the cup appears", min: 0.5, max: 8, step: 0.1, unit: "s" },
   { key: "angle", label: "angle", note: "to the left", min: 2, max: 35, step: 0.5, unit: "°" },
   { key: "duration", label: "duration", note: "out and back", min: 0.4, max: 3, step: 0.05, unit: "s" },
-  { key: "afterDrag", label: "after a drag", note: "after letting go", min: 0.3, max: 5, step: 0.1, unit: "s" },
   { key: "repeats", label: "repeats", note: "after the first", min: 0, max: 5, step: 1 },
   { key: "gap", label: "gap", note: "between nudges", min: 2, max: 15, step: 0.5, unit: "s" },
+]
+const afterDrag: Row[] = [
+  { key: "returnDelay", label: "cup holds", note: "its tilt after let go", min: 0, max: 2, step: 0.05, unit: "s" },
+  { key: "returnSpeed", label: "return speed", note: "2.2 = old slow", min: 1, max: 10, step: 0.1 },
+  { key: "afterDrag", label: "nudge after", note: "the cup is upright", min: 0, max: 3, step: 0.05, unit: "s" },
 ]
 const arrow: Row[] = [
   { key: "arrowSize", label: "size", min: 16, max: 80, step: 1, unit: "px" },
@@ -74,6 +78,8 @@ function NudgeGroup({ api }: { api: NudgeTuneApi }) {
       {timing.slice(0, 3).map(row)}
       <SelectRow label="ease" value={values.easing} options={nudgeEasingNames} onChange={(v: SpaceEasing) => set("easing", v)} />
       {timing.slice(3).map(row)}
+      <SubHeading>after a drag</SubHeading>
+      {afterDrag.map(row)}
       <SubHeading>↻ arrow</SubHeading>
       {arrow.map(row)}
       <SubHeading>“drag to turn me.” caption</SubHeading>
