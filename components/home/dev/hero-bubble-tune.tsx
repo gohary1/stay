@@ -2,11 +2,11 @@
 
 /**
  * DEV ONLY — the "thought bubble" group in the shared tuning panel (?tune=bubble): how the "one more? we won't
- * tell." bubble pops in after the cup's entrance, floats, and pops away on the first drag.
+ * tell." bubble pops in after the cup's entrance, floats, and pops away while the cup is dragged.
  * HeroCup.tsx loads this file only inside a NODE_ENV === "development" check when the URL has ?tune,
  * so none of it ships. Values → components/home/hero-bubble.ts (heroBubbleDefaults).
- * Its place / size / tilt are in the "cup nudge" group (?tune=nudge). "▶ replay" plays it again now
- * (and forgets that it was dragged away on this visit); float changes show at once.
+ * Its place / size / tilt are in the "cup nudge" group (?tune=nudge). "▶ replay" plays it again now;
+ * float changes show at once.
  */
 
 import { useEffect } from "react"
@@ -59,6 +59,7 @@ const exit: Row[] = [
   { key: "exitDuration", label: "duration", note: "each piece", min: 100, max: 1000, step: 10, unit: "ms" },
   { key: "exitStagger", label: "stagger", note: "between pieces", min: 0, max: 400, step: 5, unit: "ms" },
   { key: "exitOvershoot", label: "swell", note: "before shrinking", min: 1, max: 1.5, step: 0.01, unit: "×" },
+  { key: "returnMax", label: "back within", note: "after letting go", min: 200, max: 4000, step: 50, unit: "ms" },
 ]
 
 function BubbleGroup({ api }: { api: BubbleTuneApi }) {
@@ -79,7 +80,7 @@ function BubbleGroup({ api }: { api: BubbleTuneApi }) {
       <SubHeading>idle</SubHeading>
       {idle.map(row)}
       <SubHeading>exit</SubHeading>
-      <CheckRow label="pop away on the first drag" checked={values.exitOnDrag} onChange={(v) => set("exitOnDrag", v)} />
+      <CheckRow label="pop away while dragged" checked={values.exitOnDrag} onChange={(v) => set("exitOnDrag", v)} />
       {exit.map(row)}
       <GroupButtons values={values} onReset={reset}>
         <button type="button" onClick={() => api.replay()} className={`${pillButton} bg-roast text-cream`}>

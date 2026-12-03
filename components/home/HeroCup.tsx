@@ -64,7 +64,8 @@ const phoneStills = stillSets.find((s) => s.media === null)!
  * A drag pauses it: once let go and back upright, it waits again and starts over. It waits until the thought bubble below has fully appeared.
  *
  * Thought bubble "one more? we won't tell." (components/home/hero-bubble.ts, dev: ?tune=bubble): pops in, piece by
- * piece, shortly after the entrance has landed, floats gently, and pops away on the first drag of the cup.
+ * piece, shortly after the entrance has landed, floats gently, pops away while the cup is dragged and back in
+ * once it's let go and upright again.
  */
 export function HeroCup() {
   const { model, sticker } = hero
@@ -110,7 +111,12 @@ export function HeroCup() {
   useEffect(() => {
     const el = bubbleBox.current
     if (!el) return
-    const ctl = startHeroBubble(el, () => bubbleTuning.current)
+    // after a drag it comes back once the cup is upright again (within ~2°)
+    const upright = () => {
+      const q = liveApp.current?.state.q
+      return !q || 2 * Math.acos(Math.min(1, Math.abs(q.w))) < 0.035
+    }
+    const ctl = startHeroBubble(el, () => bubbleTuning.current, upright)
     bubble.current = ctl
     return () => {
       ctl.stop()
@@ -421,7 +427,7 @@ export function HeroCup() {
             onDrag={() => {
               // a real drag: the nudge pauses until the cup is let go and back upright, then starts over
               nudger.current?.dragged()
-              bubble.current?.dragged() // the thought bubble pops away (unless its toggle is off)
+              bubble.current?.dragged() // the thought bubble pops away until it's let go (unless its toggle is off)
             }}
           />
           </div>

@@ -5,8 +5,9 @@
  * + `stillDelay`), the small circle, the middle circle and the big bubble pop up one after another, each
  * growing out of the cup's side (bottom left) past full size and settling back; then the words pop in one by one.
  * Afterwards the big bubble floats gently up and down; the circles stay still.
- * Leave: on the first real drag of the cup (if `exitOnDrag`), the pieces pop away in reverse order and stay
- * gone until the page is reloaded (moving between pages without a reload keeps it gone; a refresh brings it back).
+ * Drag: when the cup is really dragged (if `exitOnDrag`), the pieces pop away in reverse order. Once the visitor
+ * lets go, it pops back in (the same spring pop) as soon as the cup is upright again, and at most `returnMax` ms
+ * after letting go. Pressing again before that holds it back until the next release. Every drag does the same.
  * Hero off screen when it's due: it waits, and plays when the hero is back.
  * Reduced motion: no scaling or floating, everything fades in together (200 ms), and out (150 ms).
  * Only transform + opacity move. Until it plays, the pieces sit in their place at opacity 0 (globals.css).
@@ -41,8 +42,10 @@ export const heroBubbleDefaults = {
   floatDistance: 4,
   /** ms for one way (up, or down) */
   floatDuration: 1800,
-  /** the first drag of the cup pops the bubble away (off = it stays) */
+  /** dragging the cup pops the bubble away until it's let go (off = it stays) */
   exitOnDrag: true,
+  /** after letting go: it pops back once the cup is upright, but never later than this, ms */
+  returnMax: 1500,
   /** ms each piece takes to pop away, and between them */
   exitDuration: 320,
   exitStagger: 90,
@@ -52,15 +55,6 @@ export const heroBubbleDefaults = {
 export type HeroBubble = typeof heroBubbleDefaults
 
 const EASE = "cubic-bezier(.3,1.4,.5,1)"
-// popped away by a drag: kept in memory only, so it lasts until the page is reloaded
-let gone = false
-const goneThisVisit = () => gone
-const rememberGone = () => {
-  gone = true
-}
-const forgetGone = () => {
-  gone = false
-}
 
 export type BubbleController = {
   /** the cup's entrance lands in `ms` from now (0 = it already has); `stillOnly`: the visitor only gets the still cup */
@@ -69,7 +63,7 @@ export type BubbleController = {
   dragged: () => void
   /** runs `cb` once the bubble has fully appeared (or straight away if it never will); returns a cancel function */
   onSettled: (cb: () => void) => () => void
-  /** dev: forget it was dismissed and play it again now */
+  /** dev: play it again now */
   replay: () => void
   /** dev: the float's numbers changed */
   refreshFloat: () => void
@@ -78,9 +72,9 @@ export type BubbleController = {
 
 /**
  * `root`: the bubble's wrapper (.hero-bubble) holding .hero-bubble__dot--s / --m, .hero-bubble__big and its
- * .hero-bubble__word spans. `tuning` is read fresh each time it plays.
+ * .hero-bubble__word spans. `tuning` is read fresh each time it plays. `isUpright`: is the cup back in its place?
  */
-export function startHeroBubble(root: HTMLElement, tuning: () => HeroBubble): BubbleController {
+export function startHeroBubble(root: HTMLElement, tuning: () => HeroBubble, isUpright: () => boolean = () => true): BubbleController {
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches
   const small = root.querySelector<HTMLElement>(".hero-bubble__dot--s")
   const middle = root.querySelector<HTMLElement>(".hero-bubble__dot--m")
@@ -88,10 +82,14 @@ export function startHeroBubble(root: HTMLElement, tuning: () => HeroBubble): Bu
   const words = [...root.querySelectorAll<HTMLElement>(".hero-bubble__word")]
   const pieces = [small, middle, big].filter((p): p is HTMLElement => !!p)
 
-  // waiting: for the cup / its timer · due: time's up but the hero is off screen · in: popping / shown · gone
-  let state: "waiting" | "due" | "in" | "gone" = goneThisVisit() ? "gone" : "waiting"
-  let settled = state === "gone"
+  // waiting: for the cup / its timer · due: time's up but the hero is off screen · in: popping / shown
+  // gone: popped away by a drag, comes back after the release (`away` = waiting for that release)
+  let state: "waiting" | "due" | "in" | "gone" = "waiting"
+  let settled = false
+  let away = false
+  let pressed = false
   let timer = 0
+  let backTimer = 0
   let settleTimer = 0
   let inView = true
   let anims: Animation[] = []
@@ -112,6 +110,7 @@ export function startHeroBubble(root: HTMLElement, tuning: () => HeroBubble): Bu
   }
   const clear = () => {
     window.clearTimeout(timer)
+    window.clearTimeout(backTimer)
     window.clearTimeout(settleTimer)
     for (const a of anims) a.cancel()
     anims = []
@@ -172,6 +171,35 @@ export function startHeroBubble(root: HTMLElement, tuning: () => HeroBubble): Bu
     else setState("due") // plays when the hero is back
   }
 
+  // let go after a drag: back as soon as the cup is upright, at most returnMax ms later
+  const comeBackSoon = () => {
+    window.clearTimeout(backTimer)
+    const t0 = performance.now()
+    const check = () => {
+      if (pressed || state !== "gone") return // pressed again: the next release starts over
+      if (isUpright() || performance.now() - t0 >= tuning().returnMax) {
+        away = false
+        if (inView) play()
+        else setState("due") // plays when the hero is back
+        return
+      }
+      backTimer = window.setTimeout(check, 50)
+    }
+    check()
+  }
+  const onDown = () => {
+    pressed = true
+    window.clearTimeout(backTimer)
+  }
+  const onUp = () => {
+    pressed = false
+    if (away && state === "gone") comeBackSoon()
+  }
+  const opts = { capture: true, passive: true } as const
+  window.addEventListener("pointerdown", onDown, opts)
+  window.addEventListener("pointerup", onUp, opts)
+  window.addEventListener("pointercancel", onUp, opts)
+
   const io = new IntersectionObserver(([en]) => {
     inView = en.isIntersecting
     if (inView && state === "due") play()
@@ -186,19 +214,18 @@ export function startHeroBubble(root: HTMLElement, tuning: () => HeroBubble): Bu
       timer = window.setTimeout(due, Math.max(0, ms) + (stillOnly ? t.stillDelay : t.startDelay))
     },
     dragged() {
-      if (state === "gone" || !tuning().exitOnDrag) return
-      rememberGone()
+      if (!tuning().exitOnDrag) return
+      away = true // comes back once they let go (onUp)
+      settled = false // the nudge waits for it to be back in full
       if (state !== "in") {
-        // dragged before it appeared: it just never does
+        // not showing (yet, or already gone): stays hidden until the release
         clear()
         setState("gone")
-        settle()
         return
       }
       // leave from where the float has it right now (no jump back to the middle)
       const at = float && big ? getComputedStyle(big).transform : "none"
       clear()
-      settle()
       const t = tuning()
       const from = (el: HTMLElement) => (el === big && at !== "none" ? `${at} ` : "")
       const order = [big, middle, small].filter((p): p is HTMLElement => !!p)
@@ -219,8 +246,10 @@ export function startHeroBubble(root: HTMLElement, tuning: () => HeroBubble): Bu
         )
         end = t.exitDuration + (order.length - 1) * t.exitStagger
       }
+      // away from now on (a quick release must find it "gone"); the pop-away animations keep the pieces visible
+      // until they end, then the CSS keeps them hidden
+      setState("gone")
       settleTimer = window.setTimeout(() => {
-        setState("gone") // hidden by the CSS from here on
         for (const a of anims) a.cancel()
         anims = []
       }, end)
@@ -234,12 +263,15 @@ export function startHeroBubble(root: HTMLElement, tuning: () => HeroBubble): Bu
       return () => waiting.delete(cb)
     },
     replay() {
-      forgetGone()
+      away = false
       play()
     },
     refreshFloat: startFloat,
     stop() {
       clear()
+      window.removeEventListener("pointerdown", onDown, opts)
+      window.removeEventListener("pointerup", onUp, opts)
+      window.removeEventListener("pointercancel", onUp, opts)
       io.disconnect()
       waiting.clear()
     },

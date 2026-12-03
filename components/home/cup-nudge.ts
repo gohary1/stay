@@ -6,8 +6,8 @@
  * goes through the cup's own smoothing), while a small ↻ arrow fades in beside it and out again afterwards.
  * Up to `repeats` more times, `gap` seconds apart, while nobody interacts. Any press cancels a nudge in progress at
  * once, and nothing nudges while a finger / mouse button is down. A drag only pauses it: after the visitor lets go,
- * the cup heads back upright (`returnDelay`, `returnSpeed`: quick, so it's home ~1.2 s after a normal drag), and
- * `afterDrag` seconds after it's upright it nudges again (+ `repeats`). It waits for upright on purpose: a nudge
+ * the cup heads back upright (`returnDelay`, `returnSpeed`: quick, so it's home ~1 s after a normal drag), the
+ * thought bubble pops back in, and `afterDrag` seconds after that it nudges again (+ `repeats`). It waits for upright on purpose: a nudge
  * on a cup that's still swinging back is lost in that movement, and looks like no nudge at all.
  * Only on the live cup, never on the still. Reduced motion: no nudge, just the arrow, shown once, without fading.
  * It never starts while the "one more? we won't tell." bubble is still popping in: its first wait (`delay`) counts
@@ -250,9 +250,16 @@ export function startCupNudge(
     if (!pressed) return
     pressed = false
     if (justDragged) {
-      // let go of a drag: nudge again as soon as the cup is back upright
+      // let go of a drag: the thought bubble pops back first; once it's fully back (and the cup is upright),
+      // nudge again `afterDrag` seconds later
       justDragged = false
-      if (!done && !running) schedule(tuning().afterDrag)
+      if (done || running) return
+      held = true
+      unhold()
+      unhold = after(() => {
+        held = false
+        if (!pressed) schedule(tuning().afterDrag)
+      })
       return
     }
     if (!done && !running && more()) schedule(nextWait())
@@ -271,7 +278,7 @@ export function startCupNudge(
   })
   io.observe(box)
 
-  const unhold = after(() => {
+  let unhold = after(() => {
     held = false
     if (!pressed) schedule(tuning().delay)
   })
