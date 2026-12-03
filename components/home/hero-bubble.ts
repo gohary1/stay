@@ -6,7 +6,7 @@
  * growing out of the cup's side (bottom left) past full size and settling back; then the words pop in one by one.
  * Afterwards the big bubble floats gently up and down; the circles stay still.
  * Leave: on the first real drag of the cup (if `exitOnDrag`), the pieces pop away in reverse order and stay
- * gone for the rest of the visit (sessionStorage).
+ * gone until the page is reloaded (moving between pages without a reload keeps it gone; a refresh brings it back).
  * Hero off screen when it's due: it waits, and plays when the hero is back.
  * Reduced motion: no scaling or floating, everything fades in together (200 ms), and out (150 ms).
  * Only transform + opacity move. Until it plays, the pieces sit in their place at opacity 0 (globals.css).
@@ -52,24 +52,14 @@ export const heroBubbleDefaults = {
 export type HeroBubble = typeof heroBubbleDefaults
 
 const EASE = "cubic-bezier(.3,1.4,.5,1)"
-const KEY = "stay:bubble-gone"
-
-function goneThisVisit(): boolean {
-  try {
-    return sessionStorage.getItem(KEY) === "1"
-  } catch {
-    return false
-  }
+// popped away by a drag: kept in memory only, so it lasts until the page is reloaded
+let gone = false
+const goneThisVisit = () => gone
+const rememberGone = () => {
+  gone = true
 }
-function rememberGone() {
-  try {
-    sessionStorage.setItem(KEY, "1")
-  } catch {}
-}
-function forgetGone() {
-  try {
-    sessionStorage.removeItem(KEY)
-  } catch {}
+const forgetGone = () => {
+  gone = false
 }
 
 export type BubbleController = {
