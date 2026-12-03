@@ -159,8 +159,9 @@
        the second value in each var() is the original size, used where a value is null */
     font-size: var(--hero-title-size, clamp(3.25rem, 9vw, 9.5rem));
     line-height: var(--hero-title-lh, 0.88);
-    /* headline up/down from hero-tuning.ts; moves only where it's drawn, so nothing else shifts */
-    translate: 0 var(--hero-title-y, 0px);
+    /* headline up/down from hero-tuning.ts; moves only where it's drawn, so nothing else shifts.
+       + the scroll parallax (--hs, HeroFloaters.tsx): behind the cup, so it drifts a little slower than the page */
+    translate: 0 calc(var(--hero-title-y, 0px) + var(--hs, 0) * var(--par-title, 0.12) * 1px);
     letter-spacing: -0.02em;
     font-weight: 900;
     font-variation-settings: "wdth" 112;
@@ -208,7 +209,13 @@
     aspect-ratio: 1 / 1.45;
     /* desktop mouse parallax, like the floating bits (--mx / --my come from HeroFloaters;
        they stay 0 on touch screens and with reduced motion, so this does nothing there) */
-    transform: translate3d(calc(var(--mx, 0) * -44px), calc(var(--my, 0) * -30px + var(--hero-cup-y, 0px)), 0);
+    /* + the scroll parallax (--hs, HeroFloaters.tsx): the cup is the closest layer, so it rises a little faster
+       than the page */
+    transform: translate3d(
+      calc(var(--mx, 0) * -44px),
+      calc(var(--my, 0) * -30px + var(--hero-cup-y, 0px) + var(--hs, 0) * var(--par-cup, -0.075) * 1px),
+      0
+    );
   }
   .hero-cup__canvas {
     position: absolute;
@@ -347,6 +354,18 @@
     font-weight: 500;
     color: color-mix(in srgb, var(--color-roast) 75%, transparent);
     opacity: var(--caption-opacity, 1);
+    transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  /* only while you're at the hero: fades out once you scroll on past its top, back in when you return
+     (HeroFloaters.tsx sets data-away on the hero) */
+  .hero[data-away] .hero-caption {
+    opacity: 0;
+    transition-duration: 0.35s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hero-caption {
+      transition: none;
+    }
   }
   /* the little curved arrow: 22 × 18 px at the 14px text size, grows with the text */
   .hero-caption__icon {
@@ -371,10 +390,13 @@
     /* fills the hero (inset-0): same clip as the hero's own, so they never spill out during the cup's flight */
     overflow: clip;
   }
+  /* mouse parallax + scroll parallax (--hs, HeroFloaters.tsx). Scroll: big blurry ones (high --d, "close to
+     the camera") rise faster than the page, small sharp ones (low --d, far away) slower; 18 = with the page */
   .hero-floater {
+    will-change: transform; /* its own layer: moving it never re-blurs the art inside */
     transform: translate3d(
       calc(var(--mx, 0) * var(--d) * -1px),
-      calc(var(--my, 0) * var(--d) * -1px),
+      calc(var(--my, 0) * var(--d) * -1px + var(--hs, 0) * (18 - var(--d)) * var(--par-floater, 0.007) * 1px),
       0
     );
   }
@@ -1774,7 +1796,7 @@ html.lenis body {
 /* ------------------------------------------------------------------
    Scroll progress line (components/layout/ScrollProgress.tsx; settings: scroll-progress.ts, dev: ?tune=progress)
    Desktop: a thin line on the right edge + a tick per section (real buttons; name on hover / focus).
-   Phones / tablets (under 1024px): a hair-thin 2px line only, nothing to touch.
+   Phones / tablets (under 1024px): a hair-thin 2px line only, nothing to touch. Phones (under 768px): on the left edge.
    --sp-ink is the line's colour: the fill colour on light sections, cream over dark bands ([data-shade="dark"]);
    --sp-paper is the label's text colour. Only transform + opacity move. Under the nav (z-30), so its menu covers it.
 ------------------------------------------------------------------- */
@@ -1910,6 +1932,14 @@ html.lenis body {
     }
     .scroll-progress[data-no-phone] {
       display: none;
+    }
+  }
+  /* phones: on the left edge instead (centred on 4px from the edge, like the right-hand one) */
+  @media (width < 768px) {
+    .scroll-progress {
+      right: auto;
+      left: 4px;
+      translate: -50% -50%;
     }
   }
 
