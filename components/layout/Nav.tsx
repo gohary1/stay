@@ -6,6 +6,7 @@ import { useEffect, useId, useState, type CSSProperties } from "react"
 import { cn } from "@/lib/utils"
 import { site } from "@/content/site"
 import { Logo } from "@/components/ui/Logo"
+import { WaveText } from "@/components/ui/WaveText"
 
 /**
  * Top navigation.
@@ -100,12 +101,16 @@ export function Nav({
   }, [open, lenis])
 
   const linkClass = cn(
-    "inline-flex min-h-11 items-center rounded-full px-3 text-[17px] font-bold transition-colors",
-    dark ? "text-cream hover:bg-cream/10" : solid ? "text-roast hover:bg-cream" : "text-roast hover:bg-oat",
+    "nav-link wave-host inline-flex min-h-11 items-center rounded-full px-3 text-[17px] font-bold",
+    dark
+      ? "text-cream [--nl-hover:color-mix(in_srgb,var(--color-cream)_10%,transparent)]"
+      : solid
+        ? "text-roast [--nl-hover:var(--color-cream)]"
+        : "text-roast [--nl-hover:var(--color-oat)]",
   )
   const ctaClass = cn(
-    "inline-flex min-h-11 items-center justify-center rounded-full px-6 text-[16px] font-bold transition-colors",
-    dark ? "bg-cream text-roast hover:bg-oat" : "bg-roast text-cream hover:bg-cherry",
+    "btn inline-flex min-h-11 items-center justify-center rounded-full border-[1.5px] px-6 text-[16px] font-bold",
+    dark ? "btn--cream border-cream bg-cream text-roast" : "btn--roast border-roast bg-roast text-cream",
   )
 
   return (
@@ -137,13 +142,13 @@ export function Nav({
           <ul className="flex items-center gap-1">
             {site.nav.links.map((link) => (
               <li key={link.href}>
-                <Link href={link.href} className={linkClass}>
-                  {link.label}
+                <Link href={link.href} aria-label={link.label} className={linkClass}>
+                  <WaveText text={link.label} />
                 </Link>
               </li>
             ))}
           </ul>
-          <Link href={site.nav.cta.href} className={cn(ctaClass, "ml-3")}>
+          <Link href={site.nav.cta.href} className={cn(ctaClass, "ml-3")} data-magnetic="">
             {site.nav.cta.label}
           </Link>
         </div>
@@ -152,8 +157,12 @@ export function Nav({
         <button
           type="button"
           className={cn(
-            "inline-flex size-12 items-center justify-center rounded-full md:hidden",
-            dark ? "hover:bg-cream/10" : solid ? "hover:bg-cream" : "hover:bg-oat",
+            "nav-link press inline-flex size-12 items-center justify-center rounded-full md:hidden",
+            dark
+              ? "[--nl-hover:color-mix(in_srgb,var(--color-cream)_10%,transparent)]"
+              : solid
+                ? "[--nl-hover:var(--color-cream)]"
+                : "[--nl-hover:var(--color-oat)]",
           )}
           aria-expanded={open}
           aria-controls={panelId}
@@ -197,9 +206,10 @@ export function Nav({
                 <Link
                   href={link.href}
                   onClick={() => setOpen(false)}
-                  className="flex min-h-12 items-center justify-center px-4 text-[28px] font-bold"
+                  aria-label={link.label}
+                  className="wave-host flex min-h-12 items-center justify-center px-4 text-[28px] font-bold"
                 >
-                  {link.label}
+                  <WaveText text={link.label} />
                 </Link>
               </li>
             ))}
@@ -208,7 +218,7 @@ export function Nav({
             <Link
               href={site.nav.cta.href}
               onClick={() => setOpen(false)}
-              className="flex min-h-[52px] items-center justify-center rounded-full bg-roast px-6 font-bold text-cream hover:bg-cherry"
+              className="btn btn--roast flex min-h-[52px] items-center justify-center rounded-full border-[1.5px] border-roast bg-roast px-6 font-bold text-cream"
             >
               {site.nav.cta.label}
             </Link>

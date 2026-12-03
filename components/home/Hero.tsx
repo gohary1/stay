@@ -69,7 +69,7 @@ export function Hero() {
 
         <p className="hero-fade hero-fade--late mt-6 max-w-[38ch] text-body-lg text-espresso">{hero.body}</p>
         <div className="hero-fade hero-fade--late mt-8 flex flex-wrap justify-center gap-3">
-          <Button href={hero.primary.href}>{hero.primary.label}</Button>
+          <Button href={hero.primary.href} magnetic>{hero.primary.label}</Button>
           <Button href={hero.secondary.href} variant="secondary">
             {hero.secondary.label}
           </Button>
