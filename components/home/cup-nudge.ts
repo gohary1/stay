@@ -7,6 +7,8 @@
  * Up to `repeats` more times, `gap` seconds apart, while nobody interacts. A real drag of the cup stops it for the
  * rest of the visit (sessionStorage). Any press cancels a nudge in progress at once.
  * Only on the live cup, never on the still. Reduced motion: no nudge, just the arrow, shown once, without fading.
+ * It never starts while the "one more? we won't tell." bubble is still popping in: its first wait (`delay`) counts
+ * from when the bubble has fully appeared (hero-bubble.ts; `after` below).
  *
  * The "drag to turn me." caption's and the "one more? we won't tell." sticker's place, size and strength live
  * here too (they're read by the CSS).
@@ -160,8 +162,15 @@ export type NudgeController = {
 /**
  * Runs the nudges for one live cup. `box`: the cup's box (on screen or not), `arrow`: the ↻ element,
  * `tuning`: read fresh before each nudge, so the dev panel's changes apply to the next one.
+ * `after(cb)`: calls cb once nudging may begin (the bubble has appeared), returns a cancel function.
  */
-export function startCupNudge(app: App, box: HTMLElement, arrow: HTMLElement, tuning: () => CupNudge): NudgeController {
+export function startCupNudge(
+  app: App,
+  box: HTMLElement,
+  arrow: HTMLElement,
+  tuning: () => CupNudge,
+  after: (cb: () => void) => () => void = (cb) => (cb(), () => {}),
+): NudgeController {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
   let inView = true
   let timer = 0
@@ -169,6 +178,7 @@ export function startCupNudge(app: App, box: HTMLElement, arrow: HTMLElement, tu
   let running = false
   let waiting = false // due, but the hero was off screen: plays (after the delay) once it's back
   let done = cupDraggedThisVisit()
+  let held = true // until the bubble has appeared: no nudge, no timer
   let fade: Animation | null = null
 
   let arrowOn = false
@@ -191,7 +201,7 @@ export function startCupNudge(app: App, box: HTMLElement, arrow: HTMLElement, tu
 
   const schedule = (seconds: number) => {
     window.clearTimeout(timer)
-    if (!done) timer = window.setTimeout(fire, seconds * 1000)
+    if (!done && !held) timer = window.setTimeout(fire, seconds * 1000)
   }
   /** may it nudge (again)? and how long to wait for the next one */
   const more = () => played === 0 || (!reduced && played <= tuning().repeats)
@@ -251,7 +261,10 @@ export function startCupNudge(app: App, box: HTMLElement, arrow: HTMLElement, tu
   })
   io.observe(box)
 
-  if (!done) schedule(tuning().delay)
+  const unhold = after(() => {
+    held = false
+    if (!pressed) schedule(tuning().delay)
+  })
 
   return {
     dragged() {
@@ -265,6 +278,7 @@ export function startCupNudge(app: App, box: HTMLElement, arrow: HTMLElement, tu
     replay() {
       forgetCupDragged()
       done = false
+      held = false
       played = 0
       if (running) app.cancelNudge()
       hideArrow(0)
@@ -272,6 +286,7 @@ export function startCupNudge(app: App, box: HTMLElement, arrow: HTMLElement, tu
     },
     stop() {
       done = true
+      unhold()
       window.clearTimeout(timer)
       window.removeEventListener("pointerdown", onPress, opts)
       window.removeEventListener("pointerup", onRelease, opts)

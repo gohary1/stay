@@ -6,6 +6,7 @@ import { hero } from "@/content/home"
 import { heroCupLook, heroTuningDefaults, type CupLook } from "./hero-tuning"
 import { cupEntranceAt, cupEntranceDefaults, playCupEntrance, type CupEntranceTuning } from "./cup-entrance"
 import { cupNudgeCss, cupNudgeCssVars, cupNudgeDefaults, rememberCupDragged, startCupNudge, type CupNudge, type NudgeController } from "./cup-nudge"
+import { heroBubbleDefaults, startHeroBubble, type BubbleController, type HeroBubble } from "./hero-bubble"
 import { wants3D } from "@/components/three/device-gate"
 import { markCupLive, markCupLoading, resetCupLive } from "./hero-cup-signal"
 import { cupStillSets, cupStillSrcSet, cupStillUrl } from "./cup-stills"
@@ -23,6 +24,7 @@ const debugOn = () => new URLSearchParams(window.location.search).get("debug") =
 // In a production build this is `null` and the import is dropped, so none of it ships.
 const loadHeroTune = process.env.NODE_ENV === "development" ? () => import("./dev/hero-tune") : null
 const loadNudgeTune = process.env.NODE_ENV === "development" ? () => import("./dev/cup-nudge-tune") : null
+const loadBubbleTune = process.env.NODE_ENV === "development" ? () => import("./dev/hero-bubble-tune") : null
 const noSubscribe = () => () => {}
 // the cup's look for this screen width, picked once when the page loads ("" on the server)
 const cupLookAtLoad = () => JSON.stringify(heroCupLook(heroTuningDefaults, window.innerWidth))
@@ -59,7 +61,10 @@ const phoneStills = stillSets.find((s) => s.media === null)!
  *
  * Idle nudge (components/home/cup-nudge.ts, dev: ?tune=nudge): once the live cup is up and nobody has touched it
  * for a moment, it turns a little and eases back while a ↻ arrow fades in beside it, a few times at most.
- * A real drag stops it for the rest of the visit.
+ * A real drag stops it for the rest of the visit. It waits until the thought bubble below has fully appeared.
+ *
+ * Thought bubble "one more? we won't tell." (components/home/hero-bubble.ts, dev: ?tune=bubble): pops in, piece by
+ * piece, shortly after the entrance has landed, floats gently, and pops away on the first drag of the cup.
  */
 export function HeroCup() {
   const { model, sticker } = hero
@@ -89,6 +94,26 @@ export function HeroCup() {
   const nudgeArrow = useRef<HTMLSpanElement>(null)
   const nudger = useRef<NudgeController | null>(null)
   const cupBox = useRef<HTMLDivElement>(null)
+  // the thought bubble: its numbers (the dev panel can change them), its wrapper, and what runs it
+  const bubbleTuning = useRef<HeroBubble>(heroBubbleDefaults)
+  const bubbleBox = useRef<HTMLDivElement>(null)
+  const bubble = useRef<BubbleController | null>(null)
+  const stillOnly = useRef(false)
+  useEffect(() => {
+    stillOnly.current = mode === "still"
+  }, [mode])
+
+  // the bubble's controller (first, so the entrance below can tell it when the cup has landed)
+  useEffect(() => {
+    const el = bubbleBox.current
+    if (!el) return
+    const ctl = startHeroBubble(el, () => bubbleTuning.current)
+    bubble.current = ctl
+    return () => {
+      ctl.stop()
+      bubble.current = null
+    }
+  }, [])
 
   /** (re)plays the entrance from the start on the drawing area box */
   const play = useCallback(() => {
@@ -100,6 +125,7 @@ export function HeroCup() {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: "ease-out" })
       boost(400)
+      bubble.current?.introDone(400, stillOnly.current)
       return
     }
     const anims = playCupEntrance(el, cupEntranceAt(entrance.current, window.innerWidth), rate.current)
@@ -107,6 +133,8 @@ export function HeroCup() {
     const flight = Math.max(0, ...(anims ?? []).map((a) => (Number(a.effect?.getComputedTiming().endTime) || 0) / (a.playbackRate || 1)))
     const total = flight ? flight + 320 / rate.current : 0
     boost(total)
+    // the thought bubble pops in shortly after the cup has landed
+    bubble.current?.introDone(total, stillOnly.current)
     // while it flies, the hero lets the cup out past its bottom edge and draws over the "why stay" band below
     // (globals.css: .hero[data-cup-flight])
     const heroEl = el.closest<HTMLElement>(".hero")
@@ -150,7 +178,9 @@ export function HeroCup() {
     const box = cupBox.current
     const arrow = nudgeArrow.current
     if (!live || !app || !box || !arrow) return
-    const ctl = startCupNudge(app, box, arrow, () => nudgeTuning.current)
+    // its first wait starts once the thought bubble has fully appeared, so the two never move at the same time
+    const after = (cb: () => void) => bubble.current?.onSettled(cb) ?? (cb(), () => {})
+    const ctl = startCupNudge(app, box, arrow, () => nudgeTuning.current, after)
     nudger.current = ctl
     return () => {
       ctl.stop()
@@ -171,6 +201,27 @@ export function HeroCup() {
           for (const [k, v] of Object.entries(cupNudgeCssVars(t))) cupBox.current?.style.setProperty(k, v)
         },
         replay: () => nudger.current?.replay(),
+      })
+    })
+    return () => {
+      gone = true
+      off?.()
+    }
+  }, [])
+
+  // dev + ?tune=bubble: the thought bubble's group in the tuning panel
+  useEffect(() => {
+    if (!loadBubbleTune || !new URLSearchParams(window.location.search).has("tune")) return
+    let off: (() => void) | undefined
+    let gone = false
+    loadBubbleTune().then((m) => {
+      if (gone) return
+      off = m.registerBubbleTuning({
+        set: (t) => {
+          bubbleTuning.current = t
+          bubble.current?.refreshFloat()
+        },
+        replay: () => bubble.current?.replay(),
       })
     })
     return () => {
@@ -287,7 +338,10 @@ export function HeroCup() {
       setShown(true)
       // the preloader's deadline lifted the curtain before this code could run, and already faded the
       // cup in, in place: no flight on top of that
-      if (root.classList.contains("preloader-late")) return
+      if (root.classList.contains("preloader-late")) {
+        bubble.current?.introDone(0, stillOnly.current)
+        return
+      }
       play()
     }
 
@@ -363,6 +417,7 @@ export function HeroCup() {
               // a real drag: the hint has done its job, for the rest of the visit
               rememberCupDragged()
               nudger.current?.dragged()
+              bubble.current?.dragged() // the thought bubble pops away (unless its toggle is off)
             }}
           />
           </div>
@@ -379,9 +434,23 @@ export function HeroCup() {
 
       {debug && <CupDebug app={liveApp} mode={mode} />}
 
-      <p className="hero-sticker" data-anim="hero-sticker">
-        {sticker}
-      </p>
+      {/* the cup's thought bubble: two little circles trailing off the big bubble towards the cup. Hidden until
+          hero-bubble.ts pops it in. Screen readers get the words once, as one phrase (the split words are hidden). */}
+      <div ref={bubbleBox} className="hero-bubble" data-anim="hero-sticker">
+        <p className="hero-bubble__big">
+          <span className="sr-only">{sticker}</span>
+          <span aria-hidden="true">
+            {sticker.split(" ").map((w, i) => (
+              <span key={i}>
+                {i > 0 && " "}
+                <span className="hero-bubble__word">{w}</span>
+              </span>
+            ))}
+          </span>
+        </p>
+        <span aria-hidden="true" className="hero-bubble__dot hero-bubble__dot--m" />
+        <span aria-hidden="true" className="hero-bubble__dot hero-bubble__dot--s" />
+      </div>
 
       <p aria-hidden="true" className="hero-caption">
         <svg viewBox="0 0 28 22" className="hero-caption__icon" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">

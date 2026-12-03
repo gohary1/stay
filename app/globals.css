@@ -295,9 +295,10 @@
     display: none;
   }
 
-  /* "one more? we won't tell.": nudge, size, tilt and strength from cup-nudge.ts (--sticker-*, dev: ?tune=nudge),
-     on top of its place per screen size below */
-  .hero-sticker {
+  /* "one more? we won't tell." thought bubble: nudge, size, tilt and strength from cup-nudge.ts (--sticker-*,
+     dev: ?tune=nudge), on top of its place per screen size below. The wrapper holds the place; its pieces
+     (big bubble + two little circles) pop in / float / pop away on their own transform + opacity (hero-bubble.ts) */
+  .hero-bubble {
     position: absolute;
     z-index: 1;
     top: 4%;
@@ -308,35 +309,48 @@
     scale: var(--sticker-scale, 1);
     opacity: var(--sticker-opacity, 1);
     pointer-events: none;
-    border-radius: 28px 36px 30px 40px;
-    background: var(--color-roast);
-    color: var(--color-cream);
-    padding: 0.55rem 1rem 0.6rem;
     font-family: var(--font-hand);
     font-weight: 700;
     font-size: clamp(19px, 1.6vw, 24px);
     line-height: 1.05;
     text-align: center;
   }
-  /* the cup is thinking it: two little bubbles trailing off the sticker, like a thought bubble */
-  .hero-sticker::before,
-  .hero-sticker::after {
-    content: "";
+  .hero-bubble__big {
+    position: relative;
+    border-radius: 28px 36px 30px 40px;
+    background: var(--color-roast);
+    color: var(--color-cream);
+    padding: 0.55rem 1rem 0.6rem;
+    /* grows out of the tail side (bottom left), where the circles lead to the cup */
+    transform-origin: 8% 100%;
+  }
+  .hero-bubble__word {
+    display: inline-block;
+    transform-origin: 50% 80%;
+  }
+  /* the cup is thinking it: two little circles trailing off the bubble, like a thought bubble */
+  .hero-bubble__dot {
     position: absolute;
     border-radius: 50%;
     background: var(--color-roast);
+    pointer-events: none;
+    transform-origin: 0% 100%;
   }
-  .hero-sticker::before {
+  .hero-bubble__dot--m {
     left: 10%;
     bottom: -0.55rem;
     width: 0.7rem;
     height: 0.7rem;
   }
-  .hero-sticker::after {
+  .hero-bubble__dot--s {
     left: 2%;
     bottom: -1.1rem;
     width: 0.4rem;
     height: 0.4rem;
+  }
+  /* until it pops in (and once it has popped away): in its place, invisible, so nothing shifts */
+  .hero-bubble:not([data-bubble="in"]) > :is(.hero-bubble__big, .hero-bubble__dot) {
+    opacity: 0;
   }
 
   /* "drag to turn me.": place, size and strength from cup-nudge.ts (--caption-*, dev: ?tune=nudge) */
@@ -430,13 +444,15 @@
          bottom of "little" and over "longer." while keeping "little" readable */
       margin-top: 8vw;
     }
-    .hero-sticker {
+    .hero-bubble {
       top: 40%;
       right: -16%;
       font-size: 16px;
       /* wide enough that no line holds a single word: "one more?" / "we won't tell." */
       max-width: 15ch;
       text-wrap: balance;
+    }
+    .hero-bubble__big {
       padding: 0.45rem 0.75rem 0.5rem;
     }
   }
