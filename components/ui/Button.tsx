@@ -4,20 +4,22 @@ import { cn } from "@/lib/utils"
 
 type Variant = "primary" | "secondary" | "on-dark"
 
-const base =
-  "inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full px-7 text-[16px] font-bold leading-none transition-colors duration-200"
+// "btn" = the coffee-fill hover + press squash (hover system in app/globals.css)
+const base = "btn inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border-[1.5px] px-7 text-[16px] font-bold leading-none"
 
 const variants: Record<Variant, string> = {
-  primary: "bg-roast text-cream hover:bg-cherry",
-  secondary: "border-[1.5px] border-roast text-roast hover:bg-roast hover:text-cream",
+  primary: "btn--roast border-roast bg-roast text-cream",
+  secondary: "btn--outline border-roast text-roast",
   /** cream outline, for roast bands */
-  "on-dark": "border-[1.5px] border-cream text-cream hover:bg-cream hover:text-roast",
+  "on-dark": "btn--outline-cream border-cream text-cream",
 }
 
 type CommonProps = {
   variant?: Variant
   className?: string
   children: ReactNode
+  /** leans toward the mouse (desktop only, components/layout/Magnetic.tsx) */
+  magnetic?: boolean
 }
 
 type LinkButtonProps = CommonProps & {
@@ -29,29 +31,30 @@ type LinkButtonProps = CommonProps & {
 type NativeButtonProps = CommonProps & Omit<ComponentProps<"button">, "className" | "children"> & { href?: undefined }
 
 export function Button(props: LinkButtonProps | NativeButtonProps) {
-  const { variant = "primary", className, children } = props
+  const { variant = "primary", className, children, magnetic } = props
   const classes = cn(base, variants[variant], className)
+  const mag = magnetic ? { "data-magnetic": "" } : {}
 
   if (props.href !== undefined) {
     const { href, external } = props
     if (external) {
       return (
-        <a href={href} className={classes} target="_blank" rel="noopener noreferrer">
+        <a href={href} className={classes} target="_blank" rel="noopener noreferrer" {...mag}>
           {children}
         </a>
       )
     }
     return (
-      <Link href={href} className={classes}>
+      <Link href={href} className={classes} {...mag}>
         {children}
       </Link>
     )
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { variant: _v, className: _c, children: _ch, ...rest } = props
+  const { variant: _v, className: _c, children: _ch, magnetic: _m, ...rest } = props
   return (
-    <button type="button" {...rest} className={classes}>
+    <button type="button" {...rest} className={classes} {...mag}>
       {children}
     </button>
   )

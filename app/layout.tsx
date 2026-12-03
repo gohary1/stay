@@ -4,6 +4,9 @@ import { site } from "@/content/site"
 import { SmoothScroll } from "@/components/motion/SmoothScroll"
 import { Preloader, PreloaderHeadScript, PreloaderSite } from "@/components/layout/Preloader"
 import { DevTune } from "@/components/dev/DevTune"
+import { HoverTune } from "@/components/dev/HoverTune"
+import { Magnetic } from "@/components/layout/Magnetic"
+import { hoverRootCss } from "@/components/ui/hover-tuning"
 import { AnnouncementBar } from "@/components/layout/AnnouncementBar"
 import { AnnouncementBarHead } from "@/components/layout/AnnouncementBarHead"
 import "./globals.css"
@@ -71,6 +74,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <PreloaderHeadScript />
         <AnnouncementBarHead />
+        {/* the hover system's numbers (components/ui/hover-tuning.ts) */}
+        <style dangerouslySetInnerHTML={{ __html: hoverRootCss() }} />
       </head>
       <body className="bg-cream text-espresso">
         <Preloader />
@@ -83,6 +88,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </SmoothScroll>
         {/* dev only: tuning panel on ?tune (renders nothing in production) */}
         <DevTune />
+        <HoverTune />
+        <Magnetic />
       </body>
     </html>
   )

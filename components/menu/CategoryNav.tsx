@@ -56,8 +56,8 @@ export function CategoryNav() {
                 href={`#${category.id}`}
                 aria-current={active ? "true" : undefined}
                 className={cn(
-                  "inline-flex min-h-11 items-center whitespace-nowrap rounded-full border-[1.5px] border-roast px-4 text-[15px] font-bold transition-colors",
-                  active ? "bg-roast text-cream" : "text-roast hover:bg-oat",
+                  "chip inline-flex min-h-11 items-center whitespace-nowrap rounded-full border-[1.5px] border-roast px-4 text-[15px] font-bold",
+                  active ? "bg-roast text-cream" : "text-roast",
                 )}
               >
                 {menuPage.shortLabels[category.id] ?? category.title}

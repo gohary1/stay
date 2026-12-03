@@ -114,6 +114,10 @@ export function jumpToSection(el: HTMLElement, { toTop = false } = {}) {
   if (crosses && filmLinks) void curtainJump(y, filmLinks.timing())
   else {
     const lenis = filmScroll.lenis
+    // the phone menu stops Lenis while it is open (Nav.tsx) and only restarts it after it has closed, which is
+    // after this line: a stopped Lenis ignores scrollTo, so the link did nothing. Restart it first.
+    if (lenis?.isStopped) lenis.start()
+    document.documentElement.removeAttribute("data-nav-open")
     if (lenis && !reduced()) lenis.scrollTo(y)
     else window.scrollTo({ top: y, behavior: reduced() ? "instant" : "smooth" })
   }

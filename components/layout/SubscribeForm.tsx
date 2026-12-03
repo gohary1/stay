@@ -85,7 +85,7 @@ export function SubscribeForm() {
           type="submit"
           disabled={sending}
           aria-label={sending ? t.sending : t.submit}
-          className="absolute right-1 top-1 inline-flex size-10 items-center justify-center rounded-full text-cream transition-colors hover:bg-cream/10 disabled:cursor-wait"
+          className="absolute right-1 top-1 inline-flex size-10 items-center justify-center rounded-full text-cream disabled:cursor-wait press"
         >
           {sending ? (
             <span

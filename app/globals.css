@@ -1984,3 +1984,166 @@ html.lenis body {
     }
   }
 }
+
+/* ------------------------------------------------------------------
+   Hover system (one consistent set of hover effects across the site).
+   Numbers: components/ui/hover-tuning.ts → --hv-* variables on <html> (dev: ?tune=hover).
+   Hover looks live only inside (hover: hover) and (pointer: fine), so phones never get "stuck" after a tap.
+   Reduced motion: no movement, the colour just changes at once.
+   Kept outside the layers on purpose, so these rules win over the Tailwind colour classes on the same elements.
+   - .btn   coffee fill: a roast / cream fill rises with a curved top (::before, transform only)
+   - .chip  chip pour: the fill grows from the middle of the chip
+   - .wave  letter wave on the nav links (WaveText.tsx)
+   - .press squash while pressed (all devices); [data-magnetic] is moved by components/layout/Magnetic.tsx
+------------------------------------------------------------------- */
+.press {
+  transition: scale 120ms ease-out;
+}
+.btn,
+.chip {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  transition:
+    scale 120ms ease-out,
+    color 120ms ease calc(var(--hv-fill-dur, 500ms) * 0.3);
+}
+.chip {
+  transition:
+    scale 120ms ease-out,
+    color 120ms ease calc(var(--hv-chip-dur, 350ms) * 0.3);
+}
+
+/* the fill colours per kind of button (the resting colours are Tailwind classes on the element) */
+.btn--roast {
+  --btn-fill: var(--color-cream);
+  --btn-fill-text: var(--color-roast);
+}
+.btn--cream {
+  --btn-fill: var(--color-roast);
+  --btn-fill-text: var(--color-cream);
+}
+.btn--outline {
+  --btn-fill: var(--color-roast);
+  --btn-fill-text: var(--color-cream);
+}
+.btn--outline-cream {
+  --btn-fill: var(--color-cream);
+  --btn-fill-text: var(--color-roast);
+}
+
+/* coffee fill: waiting just below the button; the curved top is a big elliptical corner radius */
+.btn::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: -1;
+  height: calc(100% + var(--hv-fill-curve, 12px));
+  background: var(--btn-fill, var(--color-roast));
+  border-radius: 50% 50% 0 0 / var(--hv-fill-curve, 12px) var(--hv-fill-curve, 12px) 0 0;
+  transform: translateY(101%);
+  transition: transform var(--hv-fill-dur, 500ms) cubic-bezier(0.5, 0, 0.2, 1);
+  pointer-events: none;
+}
+/* chip pour: waiting as a dot-sized nothing in the middle */
+.chip::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-roast);
+  border-radius: inherit;
+  transform: scale(0);
+  transition: transform var(--hv-chip-dur, 350ms) cubic-bezier(0.5, 0, 0.2, 1);
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover::before {
+    transform: translateY(0);
+  }
+  .btn:hover {
+    color: var(--btn-fill-text);
+  }
+  .chip:not([aria-current="true"], [aria-selected="true"]):hover::before {
+    transform: scale(1);
+  }
+  .chip:not([aria-current="true"], [aria-selected="true"]):hover {
+    color: var(--color-cream);
+  }
+
+  /* nav links: a soft background, and the letter wave */
+  .nav-link:hover {
+    background: var(--nl-hover);
+  }
+}
+/* keyboard focus gets the same fill / pour / wave (any device) */
+.btn:focus-visible::before {
+  transform: translateY(0);
+}
+.btn:focus-visible {
+  color: var(--btn-fill-text);
+}
+.chip:not([aria-current="true"], [aria-selected="true"]):focus-visible::before {
+  transform: scale(1);
+}
+.chip:not([aria-current="true"], [aria-selected="true"]):focus-visible {
+  color: var(--color-cream);
+}
+
+/* letter wave: each letter hops up, one after another, with a little overshoot */
+.wave {
+  display: inline-block;
+  white-space: pre;
+}
+.wave-l {
+  display: inline-block;
+}
+@keyframes wave-hop {
+  0% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(calc(var(--hv-wave-h, 6px) * -1));
+    animation-timing-function: cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .wave-host:hover .wave-l {
+    animation: wave-hop var(--hv-wave-dur, 300ms) cubic-bezier(0.3, 1.6, 0.5, 1) calc(var(--i) * var(--hv-wave-delay, 25ms)) 1 both;
+  }
+}
+.wave-host:focus-visible .wave-l {
+  animation: wave-hop var(--hv-wave-dur, 300ms) cubic-bezier(0.3, 1.6, 0.5, 1) calc(var(--i) * var(--hv-wave-delay, 25ms)) 1 both;
+}
+
+/* press squash: every button and chip, phones included (the main touch feedback) */
+.btn:active,
+.chip:active,
+.press:active {
+  scale: var(--hv-press, 0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .chip,
+  .press {
+    transition: none;
+  }
+  .btn::before,
+  .chip::before {
+    transition: none;
+  }
+  .wave-host:hover .wave-l,
+  .wave-host:focus-visible .wave-l {
+    animation: none;
+  }
+  .btn:active,
+  .chip:active,
+  .press:active {
+    scale: 1;
+  }
+}
