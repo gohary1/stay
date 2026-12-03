@@ -37,6 +37,7 @@ const timing: Row[] = [
   { key: "delay", label: "first nudge", note: "after the cup appears", min: 0.5, max: 8, step: 0.1, unit: "s" },
   { key: "angle", label: "angle", note: "to the left", min: 2, max: 35, step: 0.5, unit: "°" },
   { key: "duration", label: "duration", note: "out and back", min: 0.4, max: 3, step: 0.05, unit: "s" },
+  { key: "afterDrag", label: "after a drag", note: "after letting go", min: 0.3, max: 5, step: 0.1, unit: "s" },
   { key: "repeats", label: "repeats", note: "after the first", min: 0, max: 5, step: 1 },
   { key: "gap", label: "gap", note: "between nudges", min: 2, max: 15, step: 0.5, unit: "s" },
 ]
