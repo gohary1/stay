@@ -7,8 +7,10 @@
  *   dash offsets, the glows' opacity, the giant word's fade/blur and the text reveals (opacity + transform).
  * - The house is scroll-scrubbed: it starts drawing when its top reaches `houseStart` of the screen and
  *   is finished when its middle reaches `houseEnd`; scrolling back up un-draws it. It glides (`follow`).
- * - Colour swap: the drawing is defined once (in <defs>) and shown twice with <use>: roast ink
- *   masked off the dark band, cream ink clipped to the band. Exact brand colours, no blend modes.
+ * - Colour swap: the drawing is built once, then copied: roast ink masked off the dark band, cream ink clipped
+ *   to the band. Exact brand colours, no blend modes. Two real copies, both updated every frame (`twins`), not
+ *   <use>: iPhone Safari (WebKit, every browser on iOS) doesn't reliably update a <use> copy when the original's
+ *   styles change, so the strokes never drew there while the lights still faded in.
  * - Positions are measured from the layout (offsetTop/Left), so entrance animations that move things
  *   with transforms (the section fade-ins) never shift the drawing.
  * Numbers: components/home/house-drawing.ts.
@@ -21,8 +23,8 @@ const NS = "http://www.w3.org/2000/svg"
 /** the traced house: strokes in the logo's own pixel coordinates, the house's box [x, y, w, h], line thickness */
 const HOUSE = house as unknown as { box: [number, number, number, number]; thick: number; strokes: Pt[][] }
 /** the window / door lights: when they start (share of the drawing done) and how they ease in and out */
-const LIGHT_AT = 0.985
-const LIGHT_IN = "opacity 1.3s cubic-bezier(0.45, 0, 0.2, 1)"
+const LIGHT_AT = 0.97
+const LIGHT_IN = "opacity 1.6s cubic-bezier(0.42, 0, 0.58, 1)" // starts as the last lines go in, eases in gently
 const LIGHT_OUT = "opacity 0.5s ease-out"
 
 /** door knob (logo coords), and the window/door glows: [x, y, rx, ry] */
@@ -71,7 +73,7 @@ function boxIn(el: HTMLElement, root: HTMLElement): Box {
 }
 
 /** last: the dash offset written last; on: whether the pen has reached this stroke yet */
-type Path = { el: SVGPathElement; len: number; last: number; on: boolean }
+type Path = { el: SVGPathElement; len: number; last: number; on: boolean; twin?: SVGElement }
 
 export type HouseSets = Record<HouseSetName, HouseTuning>
 
@@ -96,6 +98,7 @@ export function createHouseDrawing(els: HouseEls, initial: HouseSets) {
   let houseTop = 0
   let houseH = 0
   let wordG: SVGGElement | null = null
+  let wordTwin: SVGElement | null = null
   let blur: SVGFEGaussianBlurElement | null = null
   let wordY = 0
 
@@ -127,6 +130,7 @@ export function createHouseDrawing(els: HouseEls, initial: HouseSets) {
     svg.replaceChildren()
     finals = []
     wordG = null
+    wordTwin = null
     blur = null
     lastDone = null
     lastWord = ""
@@ -150,8 +154,7 @@ export function createHouseDrawing(els: HouseEls, initial: HouseSets) {
       <filter id="hd-blur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="0"/></filter>`
     svg.appendChild(defs)
     blur = defs.querySelector("feGaussianBlur")
-    const g = mk("g", { id: "hd-drawing" })
-    defs.appendChild(g)
+    const g = mk("g", {})
 
     // the giant seam word: one <text> per letter, placed where the whole word (with its spacing) puts them.
     // Measured here, and build() only runs once the real Sour Gummy has loaded, so the positions are right.
@@ -227,15 +230,23 @@ export function createHouseDrawing(els: HouseEls, initial: HouseSets) {
       g.appendChild(knob)
     }
 
-    // colour swap: the same drawing twice
-    const light = mk("use", { href: "#hd-drawing" })
-    light.style.color = "var(--color-roast)"
+    // colour swap: the same drawing twice, as two real copies (not <use>: see the top of the file)
+    g.style.color = "var(--color-roast)"
     if (T.swap) {
-      light.setAttribute("mask", "url(#hd-light)")
-      const dark = mk("use", { href: "#hd-drawing", "clip-path": "url(#hd-dark)" })
+      g.setAttribute("mask", "url(#hd-light)")
+      const dark = g.cloneNode(true) as SVGGElement
+      dark.removeAttribute("mask")
+      dark.setAttribute("clip-path", "url(#hd-dark)")
       dark.style.color = "var(--color-cream)"
-      svg.append(light, dark)
-    } else svg.append(light)
+      // pair every element with its copy (same order in both trees), so each frame updates both
+      const a = g.querySelectorAll("*"), b = dark.querySelectorAll("*")
+      const twin = new Map<Element, SVGElement>()
+      a.forEach((e, i) => twin.set(e, b[i] as SVGElement))
+      for (const p of paths) p.twin = twin.get(p.el)
+      finals = finals.flatMap((e) => [e, twin.get(e)!])
+      if (wordG) wordTwin = twin.get(wordG) ?? null
+      svg.append(g, dark)
+    } else svg.append(g)
 
     built = true
     // from now on the text reveals are driven from here (CSS only hides the letters under this class)
@@ -255,10 +266,12 @@ export function createHouseDrawing(els: HouseEls, initial: HouseSets) {
       const off = on ? Math.round(p.len * (1 - d) * 10) / 10 : p.len
       if (on !== p.on) {
         p.el.style.opacity = on ? "" : "0"
+        if (p.twin) p.twin.style.opacity = on ? "" : "0"
         p.on = on
       }
       if (off !== p.last) {
         p.el.style.strokeDashoffset = String(off)
+        if (p.twin) p.twin.style.strokeDashoffset = String(off)
         p.last = off
       }
     }
@@ -314,10 +327,12 @@ export function createHouseDrawing(els: HouseEls, initial: HouseSets) {
       const b = ((1 - wp) * T.wordBlur).toFixed(1)
       const key = `${op}|${b}`
       if (key !== lastWord) {
-        wordG.setAttribute("fill-opacity", op)
         blur?.setAttribute("stdDeviation", b)
-        if (Number(b) > 0) wordG.setAttribute("filter", "url(#hd-blur)")
-        else wordG.removeAttribute("filter")
+        for (const w of wordTwin ? [wordG, wordTwin] : [wordG]) {
+          w.setAttribute("fill-opacity", op)
+          if (Number(b) > 0) w.setAttribute("filter", "url(#hd-blur)")
+          else w.removeAttribute("filter")
+        }
         lastWord = key
       }
     }
