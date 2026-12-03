@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { hero } from "@/content/home"
 import { heroCupLook, heroTuningDefaults, type CupLook } from "./hero-tuning"
 import { cupEntranceAt, cupEntranceDefaults, playCupEntrance, type CupEntranceTuning } from "./cup-entrance"
-import { cupNudgeCss, cupNudgeCssVars, cupNudgeDefaults, rememberCupDragged, startCupNudge, type CupNudge, type NudgeController } from "./cup-nudge"
+import { cupNudgeCss, cupNudgeCssVars, cupNudgeDefaults, startCupNudge, type CupNudge, type NudgeController } from "./cup-nudge"
 import { heroBubbleDefaults, startHeroBubble, type BubbleController, type HeroBubble } from "./hero-bubble"
 import { wants3D } from "@/components/three/device-gate"
 import { markCupLive, markCupLoading, resetCupLive } from "./hero-cup-signal"
@@ -61,7 +61,7 @@ const phoneStills = stillSets.find((s) => s.media === null)!
  *
  * Idle nudge (components/home/cup-nudge.ts, dev: ?tune=nudge): once the live cup is up and nobody has touched it
  * for a moment, it turns a little and eases back while a ↻ arrow fades in beside it, a few times at most.
- * A real drag stops it for the rest of the visit. It waits until the thought bubble below has fully appeared.
+ * A drag pauses it: once let go and back upright, it waits again and starts over. It waits until the thought bubble below has fully appeared.
  *
  * Thought bubble "one more? we won't tell." (components/home/hero-bubble.ts, dev: ?tune=bubble): pops in, piece by
  * piece, shortly after the entrance has landed, floats gently, and pops away on the first drag of the cup.
@@ -414,8 +414,7 @@ export function HeroCup() {
               )
             }}
             onDrag={() => {
-              // a real drag: the hint has done its job, for the rest of the visit
-              rememberCupDragged()
+              // a real drag: the nudge pauses until the cup is let go and back upright, then starts over
               nudger.current?.dragged()
               bubble.current?.dragged() // the thought bubble pops away (unless its toggle is off)
             }}

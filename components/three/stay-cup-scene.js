@@ -1,5 +1,7 @@
 // Stay iced cup – interactive scene (plain three.js, framework-free).
-// - Drag the cup to turn it in any direction (it eases back upright after you let go).
+// - Drag the cup to turn it in any direction (it eases back upright after you let go). Only the cup itself grabs
+//   (its real shape + grabMargin px), not the empty drawing area around it. Phones: a finger has to move sideways
+//   first (touchSlop px) to turn the cup; up/down first is left to the page, so scrolling past never counts as a drag.
 // - The coffee stays level with the ground, sloshes when you move it, and keeps its volume (upside down too).
 // - Bubbles keep playing (CoffeeIdle); floating ice rides on the coffee surface; wall ice stays pressed to the wall.
 // - Hovering the cup spins the paper topper in place.
@@ -229,6 +231,8 @@ export function createStayCup(container, url, opts = {}) {
     tiltMax: 35,                            // most the cup leans from tilting, in degrees
     tiltRecenter: 3,                        // seconds until a new way of holding the phone counts as "straight" again
     touchAction: 'pan-y',                   // phones: swipe up/down scrolls the page, swipe sideways tips the cup ('none' = every swipe tips the cup)
+    grabMargin: 8,                          // px around the cup's own shape where a press still grabs it (the drawing area is much wider than the cup)
+    touchSlop: 10,                          // phones: px a finger moves before we decide "sideways = turn the cup" or "up/down = the page scrolls"
     pauseOffscreen: true,                   // stop drawing while the cup is scrolled out of view (saves battery)
     fling: true,                            // keep turning after a flick, then ease back upright
     flingFriction: 3,                       // how fast the flick slows down (higher = stops sooner)
@@ -252,7 +256,7 @@ export function createStayCup(container, url, opts = {}) {
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = o.exposure;
   renderer.localClippingEnabled = true;
-  renderer.domElement.style.cssText = 'width:100%;height:100%;display:block;touch-action:' + o.touchAction + ';cursor:grab';
+  renderer.domElement.style.cssText = 'width:100%;height:100%;display:block;touch-action:' + o.touchAction;   // grab hand: only over the cup (see onCup)
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -480,26 +484,70 @@ export function createStayCup(container, url, opts = {}) {
     tmpQ.setFromAxisAngle(camRight, dy * o.dragSpeed); state.q.premultiply(tmpQ);
     state.q.normalize(); state.lastInput = state.time;
   }
+  // only the cup itself grabs: the drawing area is a square much wider than the cup (room to tip it over), so a
+  // press is checked against the cup's real shape (and grabMargin px around it), not the whole area
+  const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2(), hits = [];
+  function onCup(x, y, margin = o.grabMargin) {
+    if (!state.ready) return false;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return false;
+    const pts = margin > 0 ? [[0, 0], [margin, 0], [-margin, 0], [0, margin], [0, -margin]] : [[0, 0]];
+    for (const [ox, oy] of pts) {
+      ndc.set(((x + ox - r.left) / r.width) * 2 - 1, -((y + oy - r.top) / r.height) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      hits.length = 0;
+      if (raycaster.intersectObject(pivot, true, hits).length) return true;
+    }
+    return false;
+  }
   // fling: remember the drag speed (px per second), and keep turning with it after the pointer is released
   const dragV = new THREE.Vector2(); let lastMoveT = 0, dragDist = 0;
+  // a finger on the cup: not a drag yet. Sideways first = turn the cup; up/down first = let the page scroll
+  let pending = false, sx = 0, sy = 0;
   const onDown = (e) => {
+    if (!onCup(e.clientX, e.clientY)) return;   // pressed beside the cup: not ours (a swipe there just scrolls the page)
     cancelNudge();                          // a press always wins over a nudge in progress
-    wake(); dragging = true; px = e.clientX; py = e.clientY; dragV.set(0, 0); state.flingV.set(0, 0); lastMoveT = performance.now(); dragDist = 0;
-    el.setPointerCapture(e.pointerId); el.style.cursor = 'grabbing';
+    state.flingV.set(0, 0);                 // a press on the cup catches a flick that's still turning it
+    px = e.clientX; py = e.clientY; sx = px; sy = py; dragV.set(0, 0); lastMoveT = performance.now(); dragDist = 0;
+    if (e.pointerType === 'mouse') startDrag(e);
+    else pending = true;
   };
+  function startDrag(e) {
+    pending = false; wake(); dragging = true; state.flingV.set(0, 0);
+    try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    el.style.cursor = 'grabbing';
+  }
   const onMove = (e) => {
-    if (!dragging) return;
+    if (pending) {
+      const ax = Math.abs(e.clientX - sx), ay = Math.abs(e.clientY - sy);
+      if (ax + ay < o.touchSlop) return;
+      if (ay >= ax) { pending = false; return; }   // up/down: the page scrolls, the cup stays put
+      startDrag(e);                         // sideways: it's a drag (from where the finger is now, so nothing jumps)
+      px = e.clientX; py = e.clientY; lastMoveT = performance.now();
+      return;
+    }
+    if (!dragging) {
+      // mouse over the drawing area: the grab hand only over the cup itself (checked at most every 80 ms)
+      if (e.pointerType === 'mouse' && performance.now() - lastHoverCheck > 80) {
+        lastHoverCheck = performance.now();
+        el.style.cursor = onCup(e.clientX, e.clientY) ? 'grab' : '';
+      }
+      return;
+    }
     const dx = e.clientX - px, dy = e.clientY - py, now = performance.now(), dts = Math.max(1, now - lastMoveT) / 1000;
     turn(dx, dy); px = e.clientX; py = e.clientY;
     // a real drag (moved more than 6 px, not just a tap): tell the page once per drag (o.onDrag)
     if (dragDist <= 6 && (dragDist += Math.abs(dx) + Math.abs(dy)) > 6 && o.onDrag) o.onDrag();
     dragV.lerp(new THREE.Vector2(dx / dts, dy / dts), 0.5); lastMoveT = now;   // smoothed, so one jittery event doesn't decide the flick
   };
+  let lastHoverCheck = 0;
   const onUp = (e) => {
-    if (dragging && o.fling && !reduceMotion && performance.now() - lastMoveT < 90) {   // held still before letting go = no flick
+    pending = false;
+    if (dragging && e.type === 'pointerup' && o.fling && !reduceMotion && performance.now() - lastMoveT < 90) {   // held still before letting go = no flick
       state.flingV.copy(dragV).clampLength(0, 2200);
     }
-    dragging = false; el.style.cursor = 'grab'; try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+    if (!dragging) return;
+    dragging = false; el.style.cursor = e.pointerType === 'mouse' ? 'grab' : ''; try { el.releasePointerCapture(e.pointerId); } catch (_) {}
   };
   // desktop mouse lean: where the mouse is on the page, relative to the cup (-1…1 across the window)
   const canLean = o.mouseLean && typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches
