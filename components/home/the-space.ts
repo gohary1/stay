@@ -18,6 +18,9 @@ export const spaceDefaults = {
   heightScale: 1,
   /** how the row speeds up and slows down over the scroll */
   easing: "smooth" as SpaceEasing,
+  /** touch screens: how closely the row follows the scroll (higher = tighter, 0 = no smoothing). Phones scroll
+   *  natively and the row is moved a frame behind, which looked jittery; a little glide hides that */
+  followPhone: 12,
 }
 export type SpaceTuning = typeof spaceDefaults
 
