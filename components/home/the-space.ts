@@ -8,7 +8,7 @@ export type SpaceEasing = EasingName | "linear"
 export const spaceEasingNames: readonly SpaceEasing[] = ["linear", ...(Object.keys(easings) as EasingName[])]
 
 export const spaceDefaults = {
-  /** how far you scroll while the row is pinned, in vh (from 768px wide) */
+  /** how far you scroll while the row is pinned, in vh (from 768px wide; touch screens never pin: TheSpace.tsx) */
   length: 200,
   /** the same on phones and small tablets (under 768px), in vh */
   lengthPhone: 160,

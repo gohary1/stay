@@ -1,7 +1,7 @@
 "use client"
 
 import Image from "next/image"
-import { useEffect, useRef, type CSSProperties } from "react"
+import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { space } from "@/content/home"
 import { Container } from "@/components/ui/Container"
 import { Heading } from "@/components/ui/Typography"
@@ -16,9 +16,12 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
  * "the space": a walk through the room. The stage pins (sticky inside a tall wrapper, plain CSS like
  * the v60 film), and scrolling down slides the row of photos sideways. The row's position comes from
  * where the section sits on screen, so it follows Lenis without hooking into it. Transform only.
- * Reduced motion: no pinning, just a normal sideways row to swipe or scroll (keyboard: arrow keys).
+ * Touch screens (phones, iPads) and reduced motion: no pinning, just a normal sideways row that people swipe
+ * if they want to (keyboard: arrow keys). Nobody has to scroll through every photo to move on, and it's the
+ * browser's own smooth scrolling: iPhone Safari drew the pinned, script-moved row blank and a bit jittery.
+ * Photos: all five start loading once the section is about a screen away.
  * Under the row, a small guide says "keep scrolling" with a bar that fills as the row moves
- * (reduced motion: "swipe sideways" instead, no bar).
+ * (swipe mode: "swipe sideways" instead, no bar).
  * Words + photos: `space` in content/home.ts. Sizes + scroll length + easing: the-space.ts (dev: ?tune=space).
  * Styles: the "the space" block in app/globals.css.
  */
@@ -32,6 +35,8 @@ export function TheSpace() {
   const fillRef = useRef<HTMLSpanElement>(null)
   const tuning = useRef<SpaceTuning>(spaceDefaults)
   const ease = useRef(spaceEase(spaceDefaults.easing))
+  // true once the section is about a screen away: the photos are then rendered with loading="eager"
+  const [near, setNear] = useState(false)
 
   useEffect(() => {
     const pin = pinRef.current
@@ -39,7 +44,8 @@ export function TheSpace() {
     const scroller = scrollerRef.current
     const row = rowRef.current
     if (!pin || !stage || !scroller || !row) return
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)")
+    // swipe mode instead of the pinned drift: touch screens and reduced motion (same query as the CSS)
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce), (pointer: coarse)")
 
     let x = NaN
     let shownP = NaN
@@ -81,7 +87,7 @@ export function TheSpace() {
       const reduced = motion.matches
       // pinned: the nav stays out of the way while the stage fills the screen (Nav.tsx)
       pin.toggleAttribute("data-nav-hide", !reduced && !fits)
-      // reduced motion: the row is a normal scroll area, reachable by keyboard
+      // swipe mode: the row is a normal scroll area, reachable by keyboard
       if (reduced) {
         scroller.setAttribute("tabindex", "0")
         row.style.transform = ""
@@ -121,6 +127,27 @@ export function TheSpace() {
     )
     io.observe(pin)
 
+    // load every photo once the section is about a screen away. The photos are re-created as eager images
+    // (key change below): iPhone Safari doesn't load lazy images that sit sideways in a scroll row, and
+    // ignores switching an existing image from lazy to eager, so the end of the row stayed blank there.
+    const loadAll = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return
+        setNear(true)
+        loadAll.disconnect()
+      },
+      { rootMargin: "100% 0px" },
+    )
+    loadAll.observe(pin)
+
+    // swipe mode: the "swipe sideways" hint fades away once someone starts swiping (and stays gone)
+    const onSideways = () => {
+      if (!motion.matches || scroller.scrollLeft < 8) return
+      guideRef.current?.setAttribute("data-swiped", "")
+      scroller.removeEventListener("scroll", onSideways)
+    }
+    scroller.addEventListener("scroll", onSideways, { passive: true })
+
     // dev + ?tune=space: let the panel drive the drift
     let offTune: (() => void) | undefined
     let gone = false
@@ -141,6 +168,8 @@ export function TheSpace() {
       gone = true
       offTune?.()
       io.disconnect()
+      loadAll.disconnect()
+      scroller.removeEventListener("scroll", onSideways)
       ro.disconnect()
       cancelAnimationFrame(raf)
       motion.removeEventListener("change", setMode)
@@ -171,11 +200,13 @@ export function TheSpace() {
                 <li
                   key={photo.caption}
                   className="space-photo"
-                  style={{ "--share": photo.heightShare, aspectRatio: `${photo.width} / ${photo.height}` } as CSSProperties}
+                  style={{ "--share": photo.heightShare, "--ratio": (photo.width / photo.height).toFixed(4) } as CSSProperties}
                 >
                   <figure className="space-photo__fig">
                     {photo.src ? (
                       <Image
+                        key={near ? "eager" : "lazy"}
+                        loading={near ? "eager" : "lazy"}
                         src={photo.src}
                         alt={photo.alt}
                         width={photo.width}
