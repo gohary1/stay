@@ -1083,7 +1083,8 @@
    The wrapper is one screen + the scroll length tall; the stage is sticky inside it and
    TheSpace.tsx slides the row sideways (transform only). Lengths, gap, height scale and easing
    come from the-space.ts as CSS variables (dev: ?tune=space).
-   Reduced motion: no pinning; the row is a normal sideways scroll area.
+   Touch screens (phones, iPads) and reduced motion: no pinning; the row is a normal sideways scroll area
+   that people swipe if they want to (iPhone Safari drew the pinned, script-moved row blank / jittery).
 ------------------------------------------------------------------- */
 @layer components {
   .space {
@@ -1282,7 +1283,8 @@
     white-space: nowrap;
   }
 
-  @media (prefers-reduced-motion: reduce) {
+  /* touch screens + reduced motion: not pinned, a row you can swipe sideways (TheSpace.tsx uses the same query) */
+  @media (prefers-reduced-motion: reduce), (pointer: coarse) {
     .space {
       padding-block: 4rem;
     }

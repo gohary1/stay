@@ -30,7 +30,6 @@ const rows: { key: NumKey; label: string; note?: string; min: number; max: numbe
   { key: "lengthPhone", label: "scroll length", note: "phones", min: 60, max: 400, step: 10, unit: "vh" },
   { key: "gap", label: "gap", note: "between photos", min: 0, max: 80, step: 1, unit: "px" },
   { key: "heightScale", label: "photo height", note: "scale", min: 0.5, max: 1.5, step: 0.05, unit: "×" },
-  { key: "followPhone", label: "glide", note: "touch screens, 0 = off", min: 0, max: 40, step: 1 },
 ]
 
 function SpaceGroup({ apply }: { apply: (t: SpaceTuning) => void }) {

@@ -8,7 +8,7 @@ export type SpaceEasing = EasingName | "linear"
 export const spaceEasingNames: readonly SpaceEasing[] = ["linear", ...(Object.keys(easings) as EasingName[])]
 
 export const spaceDefaults = {
-  /** how far you scroll while the row is pinned, in vh (from 768px wide) */
+  /** how far you scroll while the row is pinned, in vh (from 768px wide; touch screens never pin: TheSpace.tsx) */
   length: 200,
   /** the same on phones and small tablets (under 768px), in vh */
   lengthPhone: 160,
@@ -18,9 +18,6 @@ export const spaceDefaults = {
   heightScale: 1,
   /** how the row speeds up and slows down over the scroll */
   easing: "smooth" as SpaceEasing,
-  /** touch screens: how closely the row follows the scroll (higher = tighter, 0 = no smoothing). Phones scroll
-   *  natively and the row is moved a frame behind, which looked jittery; a little glide hides that */
-  followPhone: 12,
 }
 export type SpaceTuning = typeof spaceDefaults
 
