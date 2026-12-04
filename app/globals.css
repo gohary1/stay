@@ -1151,10 +1151,15 @@
     padding-inline: var(--space-edge);
     will-change: transform;
   }
+  /* width is set outright (height × the photo's shape, --ratio from TheSpace.tsx) rather than left to
+     aspect-ratio: iPhone Safari sized the row from the images' full pixel width, so the row came out far
+     wider than the photos and ended in a long blank stretch */
   .space-photo {
+    --photo-h: calc(var(--share) * 100svh * var(--space-scale, 1) * var(--space-photo-base));
     position: relative;
     flex: none;
-    height: calc(var(--share) * 100svh * var(--space-scale, 1) * var(--space-photo-base));
+    height: var(--photo-h);
+    width: calc(var(--photo-h) * var(--ratio));
   }
   .space-photo__fig {
     position: relative;

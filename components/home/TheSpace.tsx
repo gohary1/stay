@@ -200,7 +200,7 @@ export function TheSpace() {
                 <li
                   key={photo.caption}
                   className="space-photo"
-                  style={{ "--share": photo.heightShare, aspectRatio: `${photo.width} / ${photo.height}` } as CSSProperties}
+                  style={{ "--share": photo.heightShare, "--ratio": (photo.width / photo.height).toFixed(4) } as CSSProperties}
                 >
                   <figure className="space-photo__fig">
                     {photo.src ? (
