@@ -1,7 +1,7 @@
 "use client"
 
 import Image from "next/image"
-import { useEffect, useRef, type CSSProperties } from "react"
+import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { space } from "@/content/home"
 import { Container } from "@/components/ui/Container"
 import { Heading } from "@/components/ui/Typography"
@@ -35,6 +35,8 @@ export function TheSpace() {
   const fillRef = useRef<HTMLSpanElement>(null)
   const tuning = useRef<SpaceTuning>(spaceDefaults)
   const ease = useRef(spaceEase(spaceDefaults.easing))
+  // true once the section is about a screen away: the photos are then rendered with loading="eager"
+  const [near, setNear] = useState(false)
 
   useEffect(() => {
     const pin = pinRef.current
@@ -125,16 +127,26 @@ export function TheSpace() {
     )
     io.observe(pin)
 
-    // load every photo once the section is about a screen away (not each one at the last moment)
+    // load every photo once the section is about a screen away. The photos are re-created as eager images
+    // (key change below): iPhone Safari doesn't load lazy images that sit sideways in a scroll row, and
+    // ignores switching an existing image from lazy to eager, so the end of the row stayed blank there.
     const loadAll = new IntersectionObserver(
       ([e]) => {
         if (!e.isIntersecting) return
-        for (const img of row.querySelectorAll("img")) img.loading = "eager"
+        setNear(true)
         loadAll.disconnect()
       },
       { rootMargin: "100% 0px" },
     )
     loadAll.observe(pin)
+
+    // swipe mode: the "swipe sideways" hint fades away once someone starts swiping (and stays gone)
+    const onSideways = () => {
+      if (!motion.matches || scroller.scrollLeft < 8) return
+      guideRef.current?.setAttribute("data-swiped", "")
+      scroller.removeEventListener("scroll", onSideways)
+    }
+    scroller.addEventListener("scroll", onSideways, { passive: true })
 
     // dev + ?tune=space: let the panel drive the drift
     let offTune: (() => void) | undefined
@@ -157,6 +169,7 @@ export function TheSpace() {
       offTune?.()
       io.disconnect()
       loadAll.disconnect()
+      scroller.removeEventListener("scroll", onSideways)
       ro.disconnect()
       cancelAnimationFrame(raf)
       motion.removeEventListener("change", setMode)
@@ -192,6 +205,8 @@ export function TheSpace() {
                   <figure className="space-photo__fig">
                     {photo.src ? (
                       <Image
+                        key={near ? "eager" : "lazy"}
+                        loading={near ? "eager" : "lazy"}
                         src={photo.src}
                         alt={photo.alt}
                         width={photo.width}

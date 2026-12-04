@@ -1324,6 +1324,16 @@
     .space-guide__label--swipe {
       display: inline-flex;
     }
+    /* gone once someone starts swiping sideways (TheSpace.tsx sets data-swiped) */
+    .space-guide[data-swiped] {
+      opacity: 0;
+    }
+  }
+  /* touch screens with motion on: the hint fades out instead of vanishing */
+  @media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+    .space-guide {
+      transition: opacity 0.4s ease-out;
+    }
   }
 }
 
