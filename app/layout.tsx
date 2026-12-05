@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next"
 import localFont from "next/font/local"
+import { Analytics } from "@vercel/analytics/next"
+import { SpeedInsights } from "@vercel/speed-insights/next"
 import { site } from "@/content/site"
 import { SmoothScroll } from "@/components/motion/SmoothScroll"
 import { Preloader, PreloaderHeadScript, PreloaderSite } from "@/components/layout/Preloader"
@@ -67,6 +69,10 @@ export const viewport: Viewport = {
   themeColor: "#FCFCE4",
 }
 
+// visitor stats + speed scores only in builds made on Vercel (VERCEL=1 there), where their scripts exist;
+// locally they would only 404
+const onVercel = !!process.env.VERCEL
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // suppressHydrationWarning: the preloader's head script adds classes to <html> before React loads
@@ -90,6 +96,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <DevTune />
         <HoverTune />
         <Magnetic />
+        {onVercel && <Analytics />}
+        {onVercel && <SpeedInsights />}
       </body>
     </html>
   )
